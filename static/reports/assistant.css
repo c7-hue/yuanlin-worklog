@@ -10,7 +10,7 @@
 .ai-launcher-copy small { margin-top: 2px; color: #728491; font-size: .7rem; }
 #ai-panel { position: absolute; right: 0; bottom: 72px; display: flex; width: 380px; max-height: min(680px, calc(100vh - 120px)); flex-direction: column; overflow: hidden; background: #fff; border: 1px solid #dce8eb; border-radius: 18px; box-shadow: 0 20px 60px rgba(23, 59, 82, .2); }
 .ai-header { display: flex; align-items: center; gap: 11px; padding: 15px 17px; color: #fff; background: #173b52; }
-.ai-header img { width: 42px; height: 42px; object-fit: cover; border: 2px solid rgba(255, 255, 255, .75); border-radius: 50%; }
+.ai-header img { width: 42px; height: 42px; padding: 2px; object-fit: cover; background: #f6f0e5; border: 2px solid #d9cdb8; border-radius: 50%; }
 .ai-header > div { display: flex; flex: 1; flex-direction: column; }
 .ai-header strong { font-size: 1rem; }
 .ai-header small { margin-top: 2px; color: #c4d7df; font-size: .7rem; }
