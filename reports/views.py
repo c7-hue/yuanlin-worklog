@@ -12,6 +12,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .forms import DailyReportForm, WeeklyReportForm, build_day_formset
 from .models import DailyReport, User, WeeklyReport
+from .workspace import merge_draft, published
 
 
 def current_week_start() -> date:
@@ -142,15 +143,28 @@ def weekly_edit(request, report_id=None):
         week -= timedelta(days=week.weekday())
         return render(request, "reports/workspace.html", {"selected_week": week})
     if request.method == "POST":
+        original_week = report.week_start if report_id else None
+        before = published(report) if report_id else {}
         form = WeeklyReportForm(request.POST, instance=report)
         day_formset = build_day_formset(report, data=request.POST)
         if form.is_valid() and day_formset.is_valid():
             try:
                 with transaction.atomic():
+                    User.objects.select_for_update().get(pk=request.user.pk)
                     saved_report = form.save()
                     day_formset.instance = saved_report
                     day_formset.save()
-                    request.user.weekly_drafts.filter(week_start=saved_report.week_start).delete()
+                    current = published(saved_report)
+                    if original_week and original_week != saved_report.week_start:
+                        old_draft = request.user.weekly_drafts.select_for_update().filter(
+                            week_start=original_week
+                        ).first()
+                        merge_draft(old_draft, before, {})
+                    draft_before = before if original_week == saved_report.week_start else {}
+                    draft = request.user.weekly_drafts.select_for_update().filter(
+                        week_start=saved_report.week_start
+                    ).first()
+                    merge_draft(draft, draft_before, current)
             except IntegrityError:
                 form.add_error(None, "保存失败，请检查这一周和每日安排是否重复。")
             else:

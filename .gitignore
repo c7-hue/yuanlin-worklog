@@ -13,4 +13,6 @@ staticfiles/
 .idea/
 .vscode/
 .DS_Store
+.playwright-cli/
+output/playwright/
 

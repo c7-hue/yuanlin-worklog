@@ -24,6 +24,14 @@ REVIEW = {f"review{i}": value for i, value in REVIEW.items()}
 DAY = {"plan": "planned_work", "goal": "expected_result", "issue": "difficulty",
        "actual": "actual_completion"}
 TEXT = set(PLAN) | set(REVIEW) | {f"{key}{i}" for key in DAY for i in range(5)}
+PLAN_SECTION = list(PLAN) + [f"{key}{i}" for key in ("plan", "goal", "issue") for i in range(5)]
+REVIEW_SECTION = (
+    list(REVIEW)
+    + ["date"]
+    + [f"actual{i}" for i in range(5)]
+    + [f"state{i}" for i in range(5)]
+)
+DRAFT_VALUES = TEXT | {"date"} | {f"state{i}" for i in range(5)}
 
 
 def published(report):
@@ -41,6 +49,28 @@ def published(report):
 
 def version(report, draft):
     return "|".join(obj.updated_at.isoformat() if obj else "" for obj in (report, draft))
+
+
+def merge_draft(draft, before, current):
+    """Refresh published values without overwriting private draft changes."""
+    if not draft:
+        return
+    payload = dict(draft.payload)
+    for key in DRAFT_VALUES:
+        if payload.get(key, "") == before.get(key, ""):
+            payload[key] = current.get(key, "")
+
+    if not any(payload.get(key, "") != current.get(key, "") for key in DRAFT_VALUES):
+        draft.delete()
+        return
+
+    for part, keys in (("plan", PLAN_SECTION), ("review", REVIEW_SECTION)):
+        payload[part + "Done"] = bool(
+            current.get(part + "Done")
+            and all(payload.get(key, "") == current.get(key, "") for key in keys)
+        )
+    draft.payload = payload
+    draft.save()
 
 
 def clean(raw, monday, action):
@@ -129,8 +159,7 @@ def workspace(request):
             report = report or WeeklyReport(user=user, week_start=week)
             submit(report, data, action)
         old = published(report) if report else {}
-        for part, keys in (("plan", list(PLAN) + [f"{key}{i}" for key in ("plan", "goal", "issue") for i in range(5)]),
-                           ("review", list(REVIEW) + ["date"] + [f"actual{i}" for i in range(5)] + [f"state{i}" for i in range(5)])):
+        for part, keys in (("plan", PLAN_SECTION), ("review", REVIEW_SECTION)):
             data[part + "Done"] = bool(old.get(part + "Done") and all(data[k] == old[k] for k in keys))
         draft, _ = WeeklyDraft.objects.update_or_create(
             user=user, week_start=week, defaults={"payload": data}

@@ -12,7 +12,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from django.utils import timezone
 
 from .models import DailyReport, WeeklyReport, WeeklyDraft, User
-from .workspace import STATUS, clean, published, submit, WorkspaceError
+from .workspace import STATUS, clean, merge_draft, published, submit, WorkspaceError
 
 
 @login_required
@@ -101,12 +101,7 @@ def weekly_save(obj, data, draft):
         obj.review_date = None
         obj.save(update_fields=['review_date'])
     if draft:
-        # Preserve private changes. Only refresh values matching the prior publication.
-        current = published(obj)
-        for key, value in current.items():
-            if draft.payload.get(key, '') == before.get(key, ''):
-                draft.payload[key] = value
-        draft.save()
+        merge_draft(draft, before, published(obj))
 
 
 @transaction.atomic
