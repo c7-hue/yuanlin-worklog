@@ -9,6 +9,7 @@ from django.utils import timezone
 class User(AbstractUser):
     display_name = models.CharField("姓名", max_length=50, blank=True)
     department = models.CharField("部门", max_length=50, blank=True)
+    job_title = models.CharField("职务", max_length=50, blank=True)
 
     @property
     def name(self) -> str:
@@ -215,3 +216,44 @@ class EmailVerification(models.Model):
 
     def __str__(self):
         return f"{self.email} · {self.get_purpose_display()} · {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class ShoppingItem(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "待购买"
+        BOUGHT = "bought", "已购买"
+
+    name = models.CharField("物品名称", max_length=100)
+    specification = models.CharField("规格 / 型号", max_length=200, blank=True)
+    category = models.CharField("费用类别", max_length=30, default="其他")
+    quantity = models.PositiveIntegerField("数量", default=1)
+    estimated_price_cents = models.PositiveBigIntegerField("预计单价（分）", default=0)
+    expected_date = models.DateField("预计购买日期", null=True, blank=True)
+    notes = models.TextField("备注", blank=True)
+    status = models.CharField("购买状态", max_length=12, choices=Status.choices, default=Status.PENDING)
+    created_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="shopping_items", verbose_name="记录人"
+    )
+    created_at = models.DateTimeField("创建时间", auto_now_add=True)
+    updated_at = models.DateTimeField("更新时间", auto_now=True)
+    bought_at = models.DateTimeField("购买时间", null=True, blank=True)
+
+    class Meta:
+        ordering = ["status", "-updated_at", "-pk"]
+        verbose_name = "待购清单"
+        verbose_name_plural = "待购清单"
+
+    @property
+    def subtotal_cents(self):
+        return self.quantity * self.estimated_price_cents
+
+    @property
+    def estimated_price_yuan(self):
+        return f"{self.estimated_price_cents / 100:.2f}"
+
+    @property
+    def subtotal_yuan(self):
+        return f"{self.subtotal_cents / 100:.2f}"
+
+    def __str__(self):
+        return f"{self.name} · {self.get_status_display()}"

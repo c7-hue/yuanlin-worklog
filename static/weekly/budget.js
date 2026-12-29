@@ -32,7 +32,7 @@
  function draw(){
   const pending=rows.filter(r=>r.status==='pending'),approved=rows.filter(r=>r.status==='approved'&&new Date(Date.parse(r.reviewed)+28800000).toISOString().slice(0,7)===today.slice(0,7));
   $('overview').hidden=false;
-  $('overview').innerHTML=[['clip','待审批申请',pending.length+' 笔','pending'],['history','待审批金额',money(pending.reduce((n,r)=>n+r.cents,0)),'pending'],['check','本月已批准',money(approved.reduce((n,r)=>n+r.cents,0)),'current'],['calendar','待购清单',pending.length+' 项','pending']].map(([pic,label,n,act])=>control('<i>'+icon(pic)+'</i><span><small>'+label+'</small><strong>'+n+'</strong></span>',act,'budgetMetric')).join('');
+  $('overview').innerHTML=[['clip','待审批申请',pending.length+' 笔','pending'],['history','待审批金额',money(pending.reduce((n,r)=>n+r.cents,0)),'pending'],['check','本月已批准',money(approved.reduce((n,r)=>n+r.cents,0)),'current']].map(([pic,label,n,act])=>control('<i>'+icon(pic)+'</i><span><small>'+label+'</small><strong>'+n+'</strong></span>',act,'budgetMetric')).join('');
   $('center').innerHTML='<div class="toolbar"><h2>'+(isBoss()?'团队采购申请':'申请记录')+'</h2><div class="actions">'+control('刷新','refresh')+(!isBoss()?control('＋ 新建申请','new','primary'):'')+'</div></div><div class="budgetTools"><div class="budgetTabs">'+Object.entries({all:'全部',...states}).map(([k,v])=>control(v+(k==='pending'?' '+pending.length:''),'tab:'+k,tab===k?'active':'')).join('')+'</div><input id="budgetFind" aria-label="搜索采购" type="search" placeholder="搜索物品、申请人或用途" value="'+esc(search)+'"></div><div id="orders"></div><p class="sheet-note">'+(month?'仅显示本月批准的申请。点击「全部」恢复列表。':'金额单位为人民币。本月已批准金额按审批日期统计，审批通过后仍需另行采购和付款。')+'</p>';
   $('budgetFind').oninput=e=>{search=e.target.value;list()};list()
  }

@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views, workspace, center, purchases, assistant, auth_views
+from . import shopping
 
 urlpatterns = [
     path("center/purchases/", purchases.api, name="purchase_api"),
@@ -13,6 +14,11 @@ urlpatterns = [
     path("accounts/email-code/", auth_views.email_code, name="email_code"),
     path("account/", views.account, name="account"),
     path("account/email/", auth_views.bind_email, name="bind_email"),
+    path("shopping/", shopping.index, name="shopping_list"),
+    path("shopping/new/", shopping.edit, name="shopping_create"),
+    path("shopping/<int:item_id>/edit/", shopping.edit, name="shopping_edit"),
+    path("shopping/<int:item_id>/toggle/", shopping.toggle, name="shopping_toggle"),
+    path("shopping/<int:item_id>/delete/", shopping.delete, name="shopping_delete"),
     path("", views.dashboard, name="dashboard"),
     path("my/", views.history, name="history"),
     path("daily/new/", views.daily_edit, name="daily_create"),

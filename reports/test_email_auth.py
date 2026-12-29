@@ -4,12 +4,14 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from .auth_forms import EmailBindForm
 from .models import EmailVerification, User
 
 
 @override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     EMAIL_DEV_SHOW_CODE=False,
+    REGISTRATION_INVITE_CODE="test-company-invite",
 )
 class EmailAuthTests(TestCase):
     def request_code(self, email, purpose):
@@ -28,6 +30,7 @@ class EmailAuthTests(TestCase):
             reverse("register"),
             {
                 "display_name": "新成员",
+                "invite_code": "test-company-invite",
                 "email": email,
                 "code": code,
                 "password1": "secure-register-2026",
@@ -85,6 +88,35 @@ class EmailAuthTests(TestCase):
         self.assertContains(self.client.get(reverse("register")), "邮箱验证码")
         self.assertContains(self.client.get(reverse("password_reset")), "找回密码")
         self.assertContains(self.client.get(reverse("login")), "账号或邮箱")
+
+    def test_email_inputs_have_form_control_style(self):
+        user = User.objects.create_user("style-user")
+        form = EmailBindForm(user)
+        self.assertEqual(form.fields["email"].widget.attrs.get("class"), "form-control")
+        self.assertEqual(form.fields["code"].widget.attrs.get("class"), "form-control")
+
+    def test_registration_rejects_wrong_invite_code(self):
+        email = "wrong-invite@qq.com"
+        code = self.request_code(email, "register")
+        response = self.client.post(
+            reverse("register"),
+            {
+                "display_name": "错误邀请码",
+                "invite_code": "wrong-code",
+                "email": email,
+                "code": code,
+                "password1": "secure-register-2026",
+                "password2": "secure-register-2026",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("invite_code", response.context["form"].errors)
+        self.assertFalse(User.objects.filter(email=email).exists())
+
+    @override_settings(REGISTRATION_INVITE_CODE="")
+    def test_registration_is_unavailable_without_configured_invite_code(self):
+        response = self.client.get(reverse("register"))
+        self.assertEqual(response.status_code, 503)
 
     def test_existing_user_can_bind_email_in_account(self):
         user = User.objects.create_user(

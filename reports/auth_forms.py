@@ -1,7 +1,9 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.utils.crypto import constant_time_compare
 
 from .emailing import EmailCodeError, verify_code
 from .forms import styled_fields
@@ -54,6 +56,11 @@ class EmailCodeForm(forms.Form):
 
 
 class RegisterForm(EmailCodeForm):
+    invite_code = forms.CharField(
+        label="公司邀请码",
+        max_length=64,
+        widget=forms.PasswordInput(attrs={"placeholder": "由公司管理员提供"}),
+    )
     display_name = forms.CharField(label="姓名", max_length=50)
     password1 = forms.CharField(label="设置密码", widget=forms.PasswordInput)
     password2 = forms.CharField(label="确认密码", widget=forms.PasswordInput)
@@ -61,6 +68,8 @@ class RegisterForm(EmailCodeForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        invite_code = self.fields.pop("invite_code")
+        self.fields = {"invite_code": invite_code, **self.fields}
         self.fields["display_name"].widget.attrs["placeholder"] = "你的真实姓名"
         self.fields["password1"].widget.attrs.update(
             {"placeholder": "至少 8 位，不能是常见密码或纯数字", "autocomplete": "new-password"}
@@ -81,6 +90,13 @@ class RegisterForm(EmailCodeForm):
         if password1:
             password_validation.validate_password(password1)
         return cleaned_data
+
+    def clean_invite_code(self):
+        invite_code = self.cleaned_data["invite_code"]
+        expected = settings.REGISTRATION_INVITE_CODE
+        if not expected or not constant_time_compare(invite_code, expected):
+            raise ValidationError("公司邀请码不正确，请向管理员确认后再试。")
+        return invite_code
 
     def save(self):
         return User.objects.create_user(

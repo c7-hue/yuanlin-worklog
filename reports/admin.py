@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
-from .models import DailyReport, PurchaseRequest, User, WeeklyDayPlan, WeeklyReport
+from .models import DailyReport, PurchaseRequest, ShoppingItem, User, WeeklyDayPlan, WeeklyReport
 
 
 @admin.register(User)
@@ -10,10 +10,10 @@ class UserAdmin(DjangoUserAdmin):
     list_filter = ("is_active", "is_staff", "department")
     search_fields = ("username", "display_name", "first_name", "department")
     fieldsets = DjangoUserAdmin.fieldsets + (
-        ("团队信息", {"fields": ("display_name", "department")}),
+        ("团队信息", {"fields": ("display_name", "department", "job_title")}),
     )
     add_fieldsets = DjangoUserAdmin.add_fieldsets + (
-        ("团队信息", {"fields": ("display_name", "department")}),
+        ("团队信息", {"fields": ("display_name", "department", "job_title")}),
     )
 
 
@@ -49,4 +49,12 @@ class PurchaseRequestAdmin(admin.ModelAdmin):
     @admin.display(description="申请金额（元）", ordering="cents")
     def amount_yuan(self, obj):
         return f"{obj.cents / 100:.2f}"
+
+
+@admin.register(ShoppingItem)
+class ShoppingItemAdmin(admin.ModelAdmin):
+    list_display = ("name", "category", "quantity", "estimated_price_yuan", "status", "expected_date", "created_by")
+    list_filter = ("status", "category", "expected_date")
+    search_fields = ("name", "specification", "notes", "created_by__display_name")
+    readonly_fields = ("created_at", "updated_at", "bought_at")
 

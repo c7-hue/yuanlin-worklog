@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}{% if item %}编辑待购物品{% else %}添加待购物品{% endif %}{% endblock %}
+{% block page_name %}待购清单{% endblock %}
+{% block content %}
+<div class="page-heading"><div><a class="back-link" href="{% url 'shopping_list' %}">← 返回待购清单</a><h1>{% if item %}编辑待购物品{% else %}添加待购物品{% endif %}</h1><p class="muted">只记录采购意向，提交后直接进入待购清单，不需要审批。</p></div></div>
+<div class="form-layout">
+    <section class="panel form-panel">
+        <form method="post">
+            {% csrf_token %}
+            {% include 'reports/_form_fields.html' %}
+            <div class="form-actions"><a class="button button-secondary" href="{% url 'shopping_list' %}">取消</a><button class="button button-primary" type="submit">保存待购记录 <span>→</span></button></div>
+        </form>
+    </section>
+    <aside class="form-aside">
+        <div class="tip-card"><span class="tip-number">01</span><h3>写清规格</h3><p>型号、尺寸、版本或服务周期写清楚，后续购买时不容易弄错。</p></div>
+        <div class="tip-card"><span class="tip-number">02</span><h3>记录预算</h3><p>预计单价用于计算待购预算，不代表最终成交价。</p></div>
+        <div class="tip-card"><span class="tip-number">03</span><h3>团队共享</h3><p>所有员工都可以查看和编辑清单，买完后记得标记为已购买。</p></div>
+    </aside>
+</div>
+{% endblock %}
+

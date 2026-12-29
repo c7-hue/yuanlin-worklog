@@ -55,3 +55,19 @@ class AccountTests(TestCase):
             username="account-user", password="old-secure-password"
         ))
 
+    def test_update_profile_department_and_job_title(self):
+        response = self.client.post(
+            reverse("account"),
+            {
+                "action": "profile",
+                "display_name": "新姓名",
+                "department": "软件部",
+                "job_title": "软件工程师",
+            },
+        )
+        self.assertRedirects(response, reverse("account"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.display_name, "新姓名")
+        self.assertEqual(self.user.department, "软件部")
+        self.assertEqual(self.user.job_title, "软件工程师")
+
