@@ -301,6 +301,13 @@ input, textarea, select { max-width: 100%; }
 .auth-links { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 17px; color: #607786; font-size: .78rem; }
 .auth-links a { color: #087e79; }
 .auth-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.password-field { position: relative; display: block; }
+.password-field .form-control { padding-right: 44px; }
+.password-toggle { position: absolute; top: 50%; right: 8px; display: grid; width: 32px; height: 32px; padding: 5px; place-items: center; color: #607786; background: transparent; border: 0; border-radius: 6px; transform: translateY(-50%); }
+.password-toggle:hover, .password-toggle.active { color: var(--teal); background: #eef7f6; }
+.password-toggle svg { width: 19px; height: 19px; }
+.errorlist { margin-top: 8px; padding: 10px 12px 10px 28px; color: var(--danger); background: #fff4f4; border: 1px solid #efcece; border-radius: 8px; font-size: .82rem; }
+.errorlist li + li { margin-top: 4px; }
 
 @media (max-width: 1150px) {
     .main-nav { gap: 17px; }

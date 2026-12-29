@@ -1,0 +1,15 @@
+{% extends 'registration/auth_base.html' %}
+{% block title %}邀请码登录 · 远聆创新科技{% endblock %}
+{% block auth_heading %}使用邀请码登录{% endblock %}
+{% block auth_subtitle %}输入管理员发送给你的邮箱和一次性邀请码。{% endblock %}
+{% block auth_form %}
+<form method="post">
+    {% csrf_token %}
+    {% for field in form %}
+        <div class="form-group {% if field.errors %}has-error{% endif %}">{{ field.label_tag }}{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
+    {% endfor %}
+    <button class="button button-primary button-block" type="submit">使用邀请码登录 <span>→</span></button>
+</form>
+{% endblock %}
+{% block auth_links %}<span>已有账号？<a href="{% url 'login' %}">使用密码登录</a></span>{% endblock %}
+

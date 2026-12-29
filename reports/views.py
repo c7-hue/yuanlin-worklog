@@ -160,6 +160,16 @@ def daily_edit(request, report_id=None):
                         ),
                     }
                 )
+            next_date = selected_date + timedelta(days=1)
+            if next_date.weekday() <= 4:
+                next_week = next_date - timedelta(days=next_date.weekday())
+                next_day_plan = WeeklyDayPlan.objects.filter(
+                    weekly_report__user=request.user,
+                    weekly_report__week_start=next_week,
+                    weekday=next_date.weekday(),
+                ).first()
+                if next_day_plan:
+                    initial["tomorrow_plan"] = next_day_plan.planned_work
         form = DailyReportForm(
             instance=report,
             initial=initial,

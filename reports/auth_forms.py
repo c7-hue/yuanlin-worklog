@@ -1,13 +1,13 @@
 from django import forms
-from django.conf import settings
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.utils.crypto import constant_time_compare
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from .emailing import EmailCodeError, verify_code
 from .forms import styled_fields
-from .models import EmailVerification, User
+from .models import EmailVerification, EmployeeInvitation, User
 
 
 def find_user(email):
@@ -57,7 +57,7 @@ class EmailCodeForm(forms.Form):
 
 class RegisterForm(EmailCodeForm):
     invite_code = forms.CharField(
-        label="公司邀请码",
+        label="员工邀请码",
         max_length=64,
         widget=forms.PasswordInput(attrs={"placeholder": "由公司管理员提供"}),
     )
@@ -67,6 +67,7 @@ class RegisterForm(EmailCodeForm):
     purpose = EmailVerification.Purpose.REGISTER
 
     def __init__(self, *args, **kwargs):
+        self.invitation = None
         super().__init__(*args, **kwargs)
         invite_code = self.fields.pop("invite_code")
         self.fields = {"invite_code": invite_code, **self.fields}
@@ -89,22 +90,32 @@ class RegisterForm(EmailCodeForm):
             self.add_error("password2", "两次输入的密码不一致。")
         if password1:
             password_validation.validate_password(password1)
+        if self.invitation and not self.invitation.matches_email(email or ""):
+            self.add_error("invite_code", "邀请码与注册邮箱不匹配。")
         return cleaned_data
 
     def clean_invite_code(self):
         invite_code = self.cleaned_data["invite_code"]
-        expected = settings.REGISTRATION_INVITE_CODE
-        if not expected or not constant_time_compare(invite_code, expected):
-            raise ValidationError("公司邀请码不正确，请向管理员确认后再试。")
+        invitation = EmployeeInvitation.objects.filter(code=invite_code).first()
+        if not invitation or not invitation.is_valid():
+            raise ValidationError("员工邀请码无效、已使用或已过期。")
+        self.invitation = invitation
         return invite_code
 
     def save(self):
-        return User.objects.create_user(
-            username=self.cleaned_data["email"],
-            email=self.cleaned_data["email"],
-            password=self.cleaned_data["password1"],
-            display_name=self.cleaned_data["display_name"].strip(),
-        )
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=self.cleaned_data["email"],
+                email=self.cleaned_data["email"],
+                password=self.cleaned_data["password1"],
+                display_name=self.cleaned_data["display_name"].strip(),
+            )
+            updated = EmployeeInvitation.objects.filter(
+                pk=self.invitation.pk, used_at__isnull=True, is_active=True
+            ).update(used_at=timezone.now())
+            if not updated:
+                raise IntegrityError("邀请码已被使用，请向管理员申请新的邀请码。")
+        return user
 
 
 class PasswordResetForm(EmailCodeForm):

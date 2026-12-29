@@ -8,7 +8,7 @@
 </div>
 <div class="form-layout">
     <section class="panel form-panel">
-        <form method="post" id="daily-report-form" data-is-new="{% if report %}false{% else %}true{% endif %}">
+        <form method="post" id="daily-report-form" data-is-new="{% if report %}false{% else %}true{% endif %}" data-draft-key="daily">
             {% csrf_token %}
             {% include 'reports/_form_fields.html' %}
             <div class="form-actions"><a class="button button-secondary" href="{% url 'dashboard' %}">取消</a><button class="button button-primary" type="submit">保存日报 <span>→</span></button></div>
@@ -20,6 +20,6 @@
         <div class="tip-card"><span class="tip-number">03</span><h3>及时提出阻塞</h3><p>明确需要谁提供什么支持，让问题更早被解决。</p></div>
     </aside>
 </div>
-{% if not report %}<script defer src="{% static 'reports/daily-form.js' %}"></script>{% endif %}
+{% if not report %}<script defer src="{% static 'reports/daily-form.js' %}"></script><script defer src="{% static 'reports/form-draft.js' %}"></script>{% endif %}
 {% endblock %}
 

@@ -94,7 +94,6 @@ else:
 
 AUTH_USER_MODEL = "reports.User"
 AUTHENTICATION_BACKENDS = ["reports.backends.EmailOrUsernameBackend"]
-REGISTRATION_INVITE_CODE = os.getenv("REGISTRATION_INVITE_CODE", "")
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},

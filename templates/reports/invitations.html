@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}邀请管理{% endblock %}
+{% block page_name %}邀请管理{% endblock %}
+{% block content %}
+<div class="page-heading inline-heading">
+    <div><p class="eyebrow">TEAM INVITATIONS</p><h1>员工邀请码</h1><p class="muted">生成一次性邀请码邀请新员工，支持有效期和撤销。</p></div>
+</div>
+<div class="account-layout">
+    <section class="panel form-panel">
+        <div class="panel-heading"><div><p class="eyebrow">NEW INVITATION</p><h2>生成邀请码</h2></div></div>
+        <form method="post">
+            {% csrf_token %}
+            {% include 'reports/_form_fields.html' %}
+            <div class="form-actions"><button class="button button-primary" type="submit">生成并复制邀请码</button></div>
+        </form>
+    </section>
+    <section class="panel shopping-table-panel">
+        <div class="shopping-table">
+            <div class="shopping-row shopping-head"><span>邀请码</span><span>受邀邮箱</span><span>有效期</span><span>状态</span><span>操作</span></div>
+            {% for invitation in invitations %}
+                <div class="shopping-row">
+                    <div class="shopping-name"><strong>{{ invitation.code }}</strong><small>{{ invitation.note|default:"无备注" }}</small></div>
+                    <span>{{ invitation.email|default:"通用注册" }}</span>
+                    <span>{{ invitation.expires_at|date:"Y-m-d H:i"|default:"长期" }}</span>
+                    <span class="status {% if invitation.is_active and not invitation.used_at %}done{% endif %}">{% if invitation.used_at %}已使用{% elif not invitation.is_active %}已撤销{% elif invitation.expires_at and invitation.expires_at|date:"c" < "2026-01-01" %}已过期{% else %}有效{% endif %}</span>
+                    <div class="shopping-actions"><button class="text-button" type="button" data-copy="{{ invitation.code }}">复制</button>{% if invitation.is_active and not invitation.used_at %}<form method="post" action="{% url 'invitation_revoke' invitation.id %}">{% csrf_token %}<button class="text-button danger" type="submit">撤销</button></form>{% endif %}</div>
+                </div>
+            {% empty %}
+                <div class="empty-state"><strong>还没有邀请码</strong><p>使用左侧表单生成第一个员工邀请码。</p></div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+

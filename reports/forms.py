@@ -7,7 +7,7 @@ from django.forms import inlineformset_factory
 from django.forms.widgets import Input
 from django.utils import timezone
 
-from .models import DailyReport, ShoppingItem, User, WeeklyDayPlan, WeeklyReport
+from .models import DailyReport, EmployeeInvitation, ShoppingItem, User, WeeklyDayPlan, WeeklyReport
 
 
 def styled_fields(form):
@@ -55,6 +55,50 @@ class ProfileForm(forms.ModelForm):
         self.fields["department"].widget.attrs["placeholder"] = "例如：软件部、硬件部、产品部"
         self.fields["job_title"].widget.attrs["placeholder"] = "例如：软件工程师、产品经理、负责人"
         styled_fields(self)
+
+
+class EmployeeInvitationForm(forms.ModelForm):
+    class Meta:
+        model = EmployeeInvitation
+        fields = ["email", "expires_at", "note"]
+        widgets = {
+            "expires_at": forms.DateTimeInput(
+                format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}
+            )
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["email"].help_text = "填写受邀员工邮箱；通用注册邀请码可留空，但不能用于邀请码登录。"
+        self.fields["expires_at"].help_text = "不填写则默认 7 天后过期。"
+        styled_fields(self)
+
+
+class InvitationLoginForm(forms.Form):
+    email = forms.EmailField(label="受邀邮箱")
+    code = forms.CharField(label="员工邀请码", max_length=64)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["code"].widget.attrs["placeholder"] = "输入管理员发送的邀请码"
+        styled_fields(self)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        email = cleaned_data.get("email", "").lower()
+        code = cleaned_data.get("code", "")
+        invitation = EmployeeInvitation.objects.filter(code=code).first()
+        if not invitation or not invitation.is_valid():
+            self.add_error("code", "邀请码无效、已使用或已过期。")
+            return cleaned_data
+        if not invitation.email:
+            self.add_error("code", "通用注册邀请码不能用于登录，请通过注册页面使用。")
+            return cleaned_data
+        if not invitation.matches_email(email):
+            self.add_error("email", "邀请码与邮箱不匹配。")
+            return cleaned_data
+        self.invitation = invitation
+        return cleaned_data
 
 
 class ShoppingItemForm(forms.ModelForm):

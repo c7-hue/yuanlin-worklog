@@ -3,7 +3,7 @@
 {% block auth_heading %}创建团队账号{% endblock %}
 {% block auth_subtitle %}使用你的常用邮箱注册，验证后即可开始记录工作。{% endblock %}
 {% block auth_form %}
-<form method="post" id="email-auth-form" data-purpose="register" data-code-url="{% url 'email_code' %}">
+<form method="post" id="email-auth-form" data-purpose="register" data-code-url="{% url 'email_code' %}" data-draft-key="register" data-is-new="true">
     {% csrf_token %}
     {% include 'registration/auth_fields.html' %}
     <button class="button button-primary button-block" type="submit">验证并注册 <span>→</span></button>

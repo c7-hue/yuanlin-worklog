@@ -5,11 +5,10 @@ import smtplib
 from django.contrib.auth import login
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError
-from django.http import HttpResponse, JsonResponse
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -25,12 +24,6 @@ logger = logging.getLogger(__name__)
 def register(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
-    if not settings.REGISTRATION_INVITE_CODE:
-        return HttpResponse(
-            "当前未配置公司邀请码，暂不开放注册，请联系管理员。",
-            content_type="text/plain; charset=utf-8",
-            status=503,
-        )
     form = RegisterForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:

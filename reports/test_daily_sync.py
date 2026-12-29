@@ -127,6 +127,25 @@ class DailySyncTests(TestCase):
         self.assertEqual(response.context["form"].initial["blockers"], "周报已有的困难")
         self.assertEqual(response.context["form"].initial["status"], "partial")
 
+    def test_next_day_plan_is_synced_and_prefilled(self):
+        daily = DailyReport.objects.create(
+            user=self.user,
+            report_date=self.day,
+            today_work="今天的计划",
+            tomorrow_plan="明天的工作计划",
+            status="partial",
+        )
+        next_day = self.report.day_plans.get(weekday=self.day.weekday() + 1)
+        self.assertEqual(next_day.planned_work, "明天的工作计划")
+        next_day.planned_work = "周报里的明天计划"
+        next_day.save()
+        daily.refresh_from_db()
+        self.assertEqual(daily.tomorrow_plan, "周报里的明天计划")
+        response = self.client.get(reverse("daily_create"), {"date": self.day})
+        self.assertEqual(
+            response.context["form"].initial["tomorrow_plan"], "周报里的明天计划"
+        )
+
     def test_weekend_daily_does_not_create_weekly_day(self):
         saturday = self.week + timedelta(days=5)
         DailyReport.objects.create(

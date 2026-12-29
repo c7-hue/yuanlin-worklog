@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, workspace, center, purchases, assistant, auth_views
+from . import views, workspace, center, purchases, assistant, auth_views, invitations
 from . import shopping
 
 urlpatterns = [
@@ -14,6 +14,9 @@ urlpatterns = [
     path("accounts/email-code/", auth_views.email_code, name="email_code"),
     path("account/", views.account, name="account"),
     path("account/email/", auth_views.bind_email, name="bind_email"),
+    path("invitations/", invitations.index, name="invitations"),
+    path("invitations/<int:invitation_id>/revoke/", invitations.revoke, name="invitation_revoke"),
+    path("accounts/invite/", invitations.invitation_login, name="invitation_login"),
     path("shopping/", shopping.index, name="shopping_list"),
     path("shopping/new/", shopping.edit, name="shopping_create"),
     path("shopping/<int:item_id>/edit/", shopping.edit, name="shopping_edit"),

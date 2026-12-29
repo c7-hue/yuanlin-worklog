@@ -257,3 +257,35 @@ class ShoppingItem(models.Model):
 
     def __str__(self):
         return f"{self.name} · {self.get_status_display()}"
+
+
+class EmployeeInvitation(models.Model):
+    email = models.EmailField("受邀邮箱", blank=True)
+    code = models.CharField("邀请码", max_length=64, unique=True)
+    note = models.CharField("备注", max_length=200, blank=True)
+    invited_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="sent_invitations", verbose_name="邀请人"
+    )
+    created_at = models.DateTimeField("创建时间", auto_now_add=True)
+    expires_at = models.DateTimeField("过期时间", null=True, blank=True)
+    used_at = models.DateTimeField("使用时间", null=True, blank=True)
+    is_active = models.BooleanField("有效", default=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        verbose_name = "员工邀请码"
+        verbose_name_plural = "员工邀请码"
+
+    def is_valid(self):
+        return (
+            self.is_active
+            and self.used_at is None
+            and (self.expires_at is None or self.expires_at >= timezone.now())
+        )
+
+    def matches_email(self, email):
+        return not self.email or self.email.lower() == email.lower()
+
+    def __str__(self):
+        target = self.email or "通用注册邀请码"
+        return f"{target} · {self.code}"

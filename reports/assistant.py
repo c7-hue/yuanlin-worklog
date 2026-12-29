@@ -10,6 +10,8 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from .models import DailyReport, PurchaseRequest, ShoppingItem, WeeklyReport
+
 logger = logging.getLogger(__name__)
 
 
@@ -80,6 +82,39 @@ def clean_history(raw_history):
     return history
 
 
+def should_include_team(message):
+    keywords = ("团队", "公司", "大家", "所有人", "成员", "同事", "汇总", "统计", "全员")
+    return any(keyword in message for keyword in keywords)
+
+
+def team_context():
+    lines = ["以下为当前用户有权限查看的团队已发布内容，不包含私人草稿或账号凭据："]
+    daily = DailyReport.objects.select_related("user").order_by("-report_date", "-updated_at")[:5]
+    for report in daily:
+        lines.append(
+            f"- 团队日报 {report.report_date} / {report.user.name}：{clipped(report.today_work, 700)}"
+        )
+    weekly = WeeklyReport.objects.select_related("user").order_by("-week_start", "-updated_at")[:4]
+    for report in weekly:
+        lines.append(
+            f"- 团队周报 {report.week_start} / {report.user.name}：{clipped(report.week_summary or report.coordination_needed, 700)}"
+        )
+    purchases = PurchaseRequest.objects.select_related("applicant").order_by("-submitted")[:5]
+    for purchase in purchases:
+        detail = purchase.detail if isinstance(purchase.detail, dict) else {}
+        lines.append(
+            f"- 团队采购 {purchase.applicant.name}：{clipped(detail.get('purpose'), 400)}；"
+            f"{purchase.cents / 100:.2f} 元；{purchase.get_status_display()}"
+        )
+    shopping = ShoppingItem.objects.filter(status=ShoppingItem.Status.PENDING).select_related("created_by")[:10]
+    for item in shopping:
+        lines.append(
+            f"- 待购物品 {item.name}：数量 {item.quantity}；"
+            f"预计单价 {item.estimated_price_yuan} 元；{item.notes[:300]}"
+        )
+    return "\n".join(lines)
+
+
 @login_required
 @require_POST
 def chat(request):
@@ -103,6 +138,7 @@ def chat(request):
 5. 提供一般办公和写作建议。
 不得编造用户已经完成的工作、数据或成果。信息不足时，请说明需要补充什么。
 你只能提供建议和文本，不能直接保存、修改或删除任何汇报，也不能批准采购或付款。需要用户提供更多事实时，请提出简短的问题。
+你只有只读权限，不得执行 SQL 或修改任何数据。团队信息只能来自上述明确提供的已发布内容。
 以下上下文仅属于当前登录用户，不要向其他人透露，也不要把草稿描述为已提交内容。"""
     messages = [
         {"role": "system", "content": system_prompt},
@@ -110,6 +146,8 @@ def chat(request):
         *history,
         {"role": "user", "content": message},
     ]
+    if should_include_team(message):
+        messages.insert(2, {"role": "system", "content": team_context()})
     payload = json.dumps(
         {
             "model": settings.KIMI_MODEL,

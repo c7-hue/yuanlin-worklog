@@ -9,7 +9,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     dateInput.addEventListener("change", () => {
-        if (dirty || !dateInput.value) return;
+        if (dirty || form.dataset.draftRestored === "true" || !dateInput.value) return;
         const url = new URL(window.location.href);
         url.searchParams.set("date", dateInput.value);
         window.location.assign(url);

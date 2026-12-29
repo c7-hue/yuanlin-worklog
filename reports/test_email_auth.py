@@ -5,13 +5,12 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .auth_forms import EmailBindForm
-from .models import EmailVerification, User
+from .models import EmailVerification, EmployeeInvitation, User
 
 
 @override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     EMAIL_DEV_SHOW_CODE=False,
-    REGISTRATION_INVITE_CODE="test-company-invite",
 )
 class EmailAuthTests(TestCase):
     def request_code(self, email, purpose):
@@ -25,6 +24,11 @@ class EmailAuthTests(TestCase):
 
     def test_register_with_email_code_and_login_by_email(self):
         email = "newmember@qq.com"
+        EmployeeInvitation.objects.create(
+            email=email,
+            code="test-company-invite",
+            invited_by=User.objects.create_superuser("inviter"),
+        )
         code = self.request_code(email, "register")
         response = self.client.post(
             reverse("register"),
@@ -113,10 +117,22 @@ class EmailAuthTests(TestCase):
         self.assertIn("invite_code", response.context["form"].errors)
         self.assertFalse(User.objects.filter(email=email).exists())
 
-    @override_settings(REGISTRATION_INVITE_CODE="")
-    def test_registration_is_unavailable_without_configured_invite_code(self):
-        response = self.client.get(reverse("register"))
-        self.assertEqual(response.status_code, 503)
+    def test_registration_requires_employee_invitation(self):
+        email = "no-invite@qq.com"
+        code = self.request_code(email, "register")
+        response = self.client.post(
+            reverse("register"),
+            {
+                "display_name": "没有邀请码",
+                "invite_code": "",
+                "email": email,
+                "code": code,
+                "password1": "secure-register-2026",
+                "password2": "secure-register-2026",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("invite_code", response.context["form"].errors)
 
     def test_existing_user_can_bind_email_in_account(self):
         user = User.objects.create_user(

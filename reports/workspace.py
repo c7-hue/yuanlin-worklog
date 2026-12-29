@@ -129,13 +129,20 @@ def workspace(request):
             "status": item.get_status_display()
         } for item in daily_reports}
         daily_by_week = {}
+        next_plan_by_week = {}
         for item in daily_reports:
             if item.report_date.weekday() > 4:
                 continue
             monday = item.report_date - timedelta(days=item.report_date.weekday())
             daily_by_week.setdefault(monday, []).append(item)
+            next_date = item.report_date + timedelta(days=1)
+            if next_date.weekday() <= 4 and item.tomorrow_plan.strip():
+                next_monday = next_date - timedelta(days=next_date.weekday())
+                next_plan_by_week.setdefault(next_monday, []).append(
+                    (next_date.weekday(), item.tomorrow_plan)
+                )
         records, versions = {}, {}
-        for week in reports.keys() | drafts.keys() | daily_by_week.keys():
+        for week in reports.keys() | drafts.keys() | daily_by_week.keys() | next_plan_by_week.keys():
             r, d = reports.get(week), drafts.get(week)
             key = week.isoformat()
             values = published(r) if r else {}
@@ -150,6 +157,8 @@ def workspace(request):
                     values[f"state{weekday}"] = str(
                         STATUS.index(item.status) if item.status in STATUS else 0
                     )
+                for weekday, plan in next_plan_by_week.get(week, []):
+                    values[f"plan{weekday}"] = plan
             values.setdefault("date", (week + timedelta(days=4)).isoformat())
             values.setdefault("planDone", any(values.get(f"plan{i}") for i in range(5)))
             values.setdefault("reviewDone", False)

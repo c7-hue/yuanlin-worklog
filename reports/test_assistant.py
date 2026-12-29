@@ -4,8 +4,10 @@ from unittest.mock import patch
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
-from .models import User
+from .models import DailyReport, ShoppingItem, User, WeeklyDraft
+from .assistant import should_include_team, team_context
 
 
 @override_settings(
@@ -75,3 +77,28 @@ class AssistantTests(TestCase):
         )
         self.assertEqual(response.status_code, 502)
         self.assertIn("暂时无法连接", response.json()["message"])
+
+
+class AssistantReadDataTests(TestCase):
+    def test_team_context_only_includes_published_data(self):
+        user = User.objects.create_user("published-user")
+        DailyReport.objects.create(
+            user=user,
+            report_date=timezone.localdate(),
+            today_work="已发布团队日报",
+            tomorrow_plan="下一步",
+        )
+        WeeklyDraft.objects.create(
+            user=user,
+            week_start="2026-12-28",
+            payload={"review2": "私人草稿内容"},
+        )
+        ShoppingItem.objects.create(name="团队待购物品", created_by=user)
+        context = team_context()
+        self.assertIn("已发布团队日报", context)
+        self.assertIn("团队待购物品", context)
+        self.assertNotIn("私人草稿内容", context)
+
+    def test_team_data_is_only_loaded_for_team_questions(self):
+        self.assertTrue(should_include_team("请汇总团队本周工作"))
+        self.assertFalse(should_include_team("帮我写一份自己的日报"))
