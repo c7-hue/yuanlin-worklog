@@ -31,7 +31,7 @@ const endpoint=document.body.dataset.center,drawer=$('drawer'),confirmBox=$('con
 const roleNames={owner:'主管理员',manager:'汇报管理员',staff:'员工'};
 const labels={work:'今日完成 / 实际成果',goal:'预期成果 / 交付物',next:'下一步工作计划',issue:'遇到的困难 / 需要协助'};
 const typeName={daily:'日报',weekly:'周报'};
-let snapshot,users,me,admin,owner,activePage='hub',kind=location.hash==='#weekly'?'weekly':'daily',day=today;
+let exportRows=[],snapshot,users,me,admin,owner,activePage=location.hash==='#budget'?'budget':'hub',kind=location.hash==='#weekly'?'weekly':'daily',day=today;
 const requestedDay=new URLSearchParams(location.search).get('week');
 if(/^\d{4}-\d{2}-\d{2}$/.test(requestedDay)&&Number.isFinite(Date.parse(requestedDay)))day=requestedDay;
 let timer,keyword='',person='',flag='',from='',to='',limit=30;
@@ -54,20 +54,28 @@ async function loadDashboard(){
  $('badge').textContent=roleNames[me.role];$('badge').classList.add('done');
  document.querySelector('[data-page=members]').hidden=!owner;
  if(!owner&&activePage==='members')activePage='hub';
- if(!admin&&person)person='';
+
  render()
 }
 function who(u){return '<div class="who"><span class="avatar">'+esc(Array.from(u.name)[0])+'</span><div><strong>'+esc(u.name)+'</strong><small>'+esc(u.dept||roleNames[u.role])+'</small></div></div>'}
-function navigate(page){activePage=page;keyword=person=flag=from=to='';limit=30;render()}
+function navigate(page){if(page==='budget'||location.hash==='#budget')history.replaceState(null,'',location.pathname+(page==='budget'?'#budget':''));activePage=page;keyword=person=flag=from=to='';limit=30;render()}
 function reportTitle(k,d){return k==='daily'?cn(d):period(d)}
-function planLink(start){location.href=snapshot.planUrl+(snapshot.django?'?week=':'?')+start}
+function planLink(start){location.href=snapshot.planUrl+'?week='+start}
 function render(){
  const hub=activePage==='hub',members=activePage==='members';
+ if(!$('overview'))$('center').insertAdjacentHTML('beforebegin','<section id="overview"></section>');
+ const people=snapshot.members.filter(u=>u.active);
+ const num=(type,when)=>people.filter(u=>snapshot.rows.some(r=>r.kind===type&&r.day===when&&r.uid===u.id)).length;
+ $('overview').hidden=!hub;
+ $('overview').innerHTML=[['calendar','今日日报',num('daily',today)+' / '+people.length,'statDay'],['book','本周周报',num('weekly',monday(today))+' / '+people.length,'statWeek'],['history','我的汇报',snapshot.rows.filter(r=>r.uid===me.id).length+' 份','mine']].map(([pic,label,n,cmd])=>btn('<i>'+icon(pic)+'</i><span><small>'+label+'</small><strong>'+n+'</strong></span>',cmd,'')).join('');
  document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===activePage));
+ $('center').classList.toggle('finance',activePage==='budget');
+ if(activePage==='budget')return window.renderBudget();
+ $('badge').textContent=roleNames[me.role];
  $('title').textContent=hub?(admin?'团队汇报管理':'团队工作汇报'):members?'成员与权限管理':'历史工作记录';
  $('sub').textContent=hub?(kind==='daily'?cn(day)+'　'+['周日',...days,'周六'][new Date(day).getUTCDay()]:period(monday(day))):members?'管理成员账号、所属部门和汇报权限':'按成员、时间和工作内容查找已提交的汇报';
  let header=members?'<h2>员工账号</h2>':'<div class="switch">'+btn('工作日报','daily',kind==='daily'?'active':'','clip')+btn('工作周报','weekly',kind==='weekly'?'active':'','book')+'</div>';
- const actions=members?(snapshot.memberUrl?btn('账号与权限管理','accounts','primary','person'):btn('添加成员','add','primary','person')):btn('写日报','write','primary','pen')+btn('每周计划','plan','outline','calendar');
+ const actions=members?(snapshot.memberUrl?btn('账号与权限管理','accounts','primary','person'):btn('添加成员','add','primary','person')):btn('导出 CSV','csv','outline','download')+btn('写日报','write','primary','pen')+btn('每周计划','plan','outline','calendar');
  let filters=members?'':(hub?'<div class="datebox">'+btn(icon('left'),'prev')+'<input type="date" aria-label="汇报日期" value="'+day+'" id="f-day" min="1901-01-01" max="9998-12-31">'+btn(icon('right'),'next')+btn(kind==='daily'?'今天':'本周','today')+'</div>':'<div class="datebox"><input type="date" id="f-from" aria-label="开始日期" value="'+from+'">至<input type="date" id="f-to" aria-label="结束日期" value="'+to+'"></div>')+
  select('user','筛选成员',[['','全体成员'],...snapshot.members.map(x=>[x.id,x.name+(x.active?'':'（停用）')])],person)+
  select('flag','筛选状态',[['','全部状态'],['yes','已提交'],...(hub?[['no','未提交']]:[]),...(kind==='daily'?states.slice(1).map((s,i)=>[i+1,s]):[['done','已复盘'],['wait','待复盘']])],flag);
@@ -103,6 +111,7 @@ function listRows(){
    return !flag||(flag==='yes'?!!r.id:flag==='no'?!r.id:flag==='done'?d.reviewDone:flag==='wait'?r.id&&!d.reviewDone:flag===d.state)
   });
   if(!hub&&from&&to&&from>to)rows=[];
+  exportRows=rows;
   total=rows.length;
   if(!hub)$('summary').textContent='共 '+total+' 条';
   content=header(['成员 / 部门',kind==='daily'?'汇报日期':'工作周','工作内容','提交状态','操作'])+rows.slice(0,limit).map(r=>{
@@ -148,6 +157,10 @@ function stateField(k,d,edit){
 function reportForm(r,edit){
  let d=r.data,u=users[r.uid],weekly=r.kind==='weekly',can=admin||r.uid===me.id;
  let html='<div class="recordinfo">'+esc(u.name)+'　'+reportTitle(r.kind,r.day)+'</div>';
+ if(weekly){
+  const dailyRows=snapshot.rows.filter(x=>x.uid===r.uid&&x.kind==='daily'&&x.day>=r.day&&x.day<=add(r.day,6)).sort((a,b)=>a.day.localeCompare(b.day));
+  if(dailyRows.length)html+='<details><summary>本周关联日报 · '+dailyRows.length+' 份</summary>'+dailyRows.map(x=>'<div class="detail"><strong>'+x.day+'　'+states[x.data.state]+'</strong><p>'+esc(x.data.work)+'</p><p>下一步　'+esc(x.data.next)+'</p></div>').join('')+'</details>'
+ }
  if(!weekly){
   if(!r.id)html+='<label class="field">日报日期<input type="date" name="day" value="'+r.day+'" required min="1901-01-01" max="'+today+'"></label>';
   html+=stateField('state',d,edit)+Object.entries(labels).map(([k,l])=>entry(k,l,d,edit,['work','next'].includes(k))).join('')
@@ -191,6 +204,9 @@ document.addEventListener('click',e=>{
  if(node.dataset.page)return navigate(node.dataset.page);
  const [cmd,id]=(node.dataset.act||node.id).split(':'),r=snapshot.rows.find(r=>r.id===id);
  switch(cmd){
+ case 'statWeek':case 'statDay':kind=cmd==='statWeek'?'weekly':'daily';day=today;navigate('hub');break;
+ case 'mine':navigate('history');person=me.id;render();break;
+ case 'csv':csvExport();break;
  case 'daily':case 'weekly':kind=cmd;flag='';limit=30;render();break;
  case 'prev':case 'next':day=add(day,(cmd==='prev'?-1:1)*(kind==='daily'?1:7));render();break;
  case 'today':day=today;render();break;
@@ -210,4 +226,16 @@ document.addEventListener('click',e=>{
  case 'dashboard':location.href=snapshot.dashboard;break;
  }
 });
-loadDashboard().catch(e=>{$('sub').textContent='';$('center').innerHTML='<div class="empty"><p>'+esc(e.message)+'</p>'+btn('重新加载','reload','primary')+'</div>';document.querySelector('[data-act=reload]').onclick=()=>location.reload()})
+document.addEventListener('DOMContentLoaded',()=>loadDashboard().catch(e=>{$('sub').textContent='';$('center').innerHTML='<div class="empty"><p>'+esc(e.message)+'</p>'+btn('重新加载','reload','primary')+'</div>';document.querySelector('[data-act=reload]').onclick=()=>location.reload()}))
+function csvExport(){
+ if(!exportRows.length)return toast('当前筛选范围内没有记录');
+ const isDay=kind==='daily';
+ const head=['姓名','部门','日期','提交状态',...(isDay?['完成状态',...Object.values(labels)]:['周五','需要协调的事项','协助人和时限',...questions,...days.flatMap(day=>['计划','交付物','困难','实际情况','完成状态'].map(t=>day+t))])];
+ const data=exportRows.map(r=>{
+  const d=r.data,u=users[r.uid];
+  return [u.name,u.dept,r.day,r.id?'已提交':'未提交',...(isDay?[states[d.state],d.work,d.goal,d.next,d.issue]:[add(r.day,4),d.coord,d.help,...questions.map((_,i)=>d['review'+i]),...days.flatMap((_,i)=>[d['plan'+i],d['goal'+i],d['issue'+i],d['actual'+i],states[d['state'+i]]])])]
+ });
+ const quote=v=>{const s=String(v??'');return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'};
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\ufeff'+[head,...data].map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='远聆创新科技_'+typeName[kind]+'_'+day+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}

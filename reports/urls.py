@@ -1,8 +1,9 @@
 from django.urls import path
 
-from . import views, workspace, center, assistant
+from . import views, workspace, center, purchases, assistant
 
 urlpatterns = [
+    path("center/purchases/", purchases.api, name="purchase_api"),
     path("center/", center.index, name="center"),
     path("center/data/", center.api, name="center_api"),
     path("weekly/workspace/", workspace.workspace, name="weekly_workspace"),
