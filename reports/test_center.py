@@ -40,7 +40,7 @@ class CenterTests(TestCase):
         c=Client(enforce_csrf_checks=True)
         c.force_login(self.admin)
         self.assertEqual(c.post(self.url).status_code,403)
-        self.assertContains(c.get(reverse('center')), '团队汇报')
+        self.assertContains(c.get(reverse('center')), '汇报中心')
         self.assertContains(c.get(reverse('center')), 'center.js')
 
     def test_owner_sees_submissions_not_private_drafts(self):
