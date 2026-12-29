@@ -14,8 +14,8 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from .auth_forms import EmailBindForm
 from .forms import AccountPasswordChangeForm, DailyReportForm, ProfileForm, WeeklyReportForm, build_day_formset
-from .models import DailyReport, User, WeeklyDayPlan, WeeklyReport
-from .workspace import merge_draft, published
+from .models import DailyReport, User, WeeklyDayPlan, WeeklyDraft, WeeklyReport
+from .workspace import STATUS, merge_draft, published
 
 
 def current_week_start() -> date:
@@ -146,6 +146,9 @@ def daily_edit(request, report_id=None):
         initial = None if report_id else {"report_date": selected_date}
         if not report_id:
             week_start = selected_date - timedelta(days=selected_date.weekday())
+            draft = WeeklyDraft.objects.filter(
+                user=request.user, week_start=week_start
+            ).first()
             day_plan = WeeklyDayPlan.objects.filter(
                 weekly_report__user=request.user,
                 weekly_report__week_start=week_start,
@@ -164,6 +167,21 @@ def daily_edit(request, report_id=None):
                         ),
                     }
                 )
+            if draft:
+                weekday = selected_date.weekday()
+                if f"plan{weekday}" in draft.payload:
+                    initial["planned_work"] = draft.payload.get(f"plan{weekday}", "")
+                if f"goal{weekday}" in draft.payload:
+                    initial["expected_result"] = draft.payload.get(f"goal{weekday}", "")
+                if f"issue{weekday}" in draft.payload:
+                    initial["difficulty"] = draft.payload.get(f"issue{weekday}", "")
+                if f"state{weekday}" in draft.payload:
+                    status = STATUS[int(draft.payload[f"state{weekday}"])]
+                    initial["status"] = (
+                        status
+                        if status in DailyReport.Status.values
+                        else DailyReport.Status.NOT_DONE
+                    )
             next_date = selected_date + timedelta(days=1)
             if next_date.weekday() <= 4:
                 next_week = next_date - timedelta(days=next_date.weekday())
@@ -174,6 +192,8 @@ def daily_edit(request, report_id=None):
                 ).first()
                 if next_day_plan:
                     initial["tomorrow_plan"] = next_day_plan.planned_work
+            if draft and f"plan{next_date.weekday()}" in draft.payload:
+                initial["tomorrow_plan"] = draft.payload[f"plan{next_date.weekday()}"]
         form = DailyReportForm(
             instance=report,
             initial=initial,

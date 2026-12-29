@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from .models import User, WeeklyDayPlan, WeeklyDraft, WeeklyReport
+from .models import DailyReport, User, WeeklyDayPlan, WeeklyDraft, WeeklyReport
 
 
 class WorkspaceError(ValueError):
@@ -115,6 +115,44 @@ def submit(report, data, action):
         row.save()
 
 
+def sync_draft_to_daily(user, monday, data):
+    """Keep existing daily records aligned with the latest private weekly draft."""
+    from .signals import sync_guard
+
+    with sync_guard():
+        for weekday in range(5):
+            report_date = monday + timedelta(days=weekday)
+            daily = DailyReport.objects.filter(
+                user=user, report_date=report_date
+            ).first()
+            if daily:
+                daily.planned_work = data.get(
+                    f"plan{weekday}", daily.planned_work
+                )
+                daily.expected_result = data.get(
+                    f"goal{weekday}", daily.expected_result
+                )
+                daily.difficulty = data.get(
+                    f"issue{weekday}", daily.difficulty
+                )
+                if f"state{weekday}" in data:
+                    status = STATUS[int(data[f"state{weekday}"])]
+                    daily.status = (
+                        status
+                        if status in DailyReport.Status.values
+                        else DailyReport.Status.NOT_DONE
+                    )
+                daily.save()
+
+            previous_daily = DailyReport.objects.filter(
+                user=user, report_date=report_date - timedelta(days=1)
+            ).first()
+            plan_key = f"plan{weekday}"
+            if previous_daily and plan_key in data:
+                previous_daily.tomorrow_plan = data[plan_key]
+                previous_daily.save()
+
+
 @never_cache
 @login_required
 @require_http_methods(["GET", "POST"])
@@ -195,5 +233,7 @@ def workspace(request):
         draft, _ = WeeklyDraft.objects.update_or_create(
             user=user, week_start=week, defaults={"payload": data}
         )
+        if action == "draft":
+            sync_draft_to_daily(user, week, data)
     return JsonResponse({"version": version(report, draft), "planDone": data["planDone"],
                          "reviewDone": data["reviewDone"]})

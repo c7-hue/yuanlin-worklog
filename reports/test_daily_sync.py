@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 
 from django.test import TestCase
@@ -126,6 +127,100 @@ class DailySyncTests(TestCase):
         )
         self.assertEqual(response.context["form"].initial["difficulty"], "周报已有的困难")
         self.assertEqual(response.context["form"].initial["status"], "partial")
+
+    def test_daily_form_prefers_private_weekly_draft(self):
+        payload = {
+            **published(self.report),
+            "plan0": "草稿中的当天工作",
+            "goal0": "草稿中的交付物",
+            "issue0": "草稿中的困难",
+            "state0": "2",
+            "plan1": "草稿中的次日计划",
+        }
+        WeeklyDraft.objects.create(
+            user=self.user, week_start=self.week, payload=payload
+        )
+
+        response = self.client.get(reverse("daily_create"), {"date": self.week})
+
+        initial = response.context["form"].initial
+        self.assertEqual(initial["planned_work"], "草稿中的当天工作")
+        self.assertEqual(initial["expected_result"], "草稿中的交付物")
+        self.assertEqual(initial["difficulty"], "草稿中的困难")
+        self.assertEqual(initial["status"], "partial")
+        self.assertEqual(initial["tomorrow_plan"], "草稿中的次日计划")
+
+    def test_draft_save_syncs_existing_daily_without_publishing(self):
+        daily = DailyReport.objects.create(
+            user=self.user,
+            report_date=self.week,
+            planned_work="日报旧内容",
+            expected_result="旧交付物",
+            tomorrow_plan="旧次日计划",
+            difficulty="旧困难",
+            status="completed",
+        )
+        public_before = published(self.report)
+        payload = {
+            **public_before,
+            "plan0": "周报草稿的新工作内容",
+            "goal0": "周报草稿的新交付物",
+            "issue0": "周报草稿的新困难",
+            "state0": "2",
+            "plan1": "周报草稿的新次日计划",
+        }
+        loaded = self.client.get(reverse("weekly_workspace")).json()
+
+        response = self.client.post(
+            reverse("weekly_workspace"),
+            json.dumps(
+                {
+                    "week": self.week.isoformat(),
+                    "action": "draft",
+                    "data": payload,
+                    "version": loaded["versions"][self.week.isoformat()],
+                }
+            ),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        daily.refresh_from_db()
+        self.assertEqual(daily.planned_work, "周报草稿的新工作内容")
+        self.assertEqual(daily.expected_result, "周报草稿的新交付物")
+        self.assertEqual(daily.difficulty, "周报草稿的新困难")
+        self.assertEqual(daily.status, "partial")
+        self.assertEqual(daily.tomorrow_plan, "周报草稿的新次日计划")
+        self.assertEqual(published(self.report), public_before)
+        self.assertEqual(WeeklyReport.objects.count(), 1)
+        self.assertEqual(DailyReport.objects.count(), 1)
+
+    def test_clearing_next_day_draft_clears_existing_daily_next_plan(self):
+        daily = DailyReport.objects.create(
+            user=self.user,
+            report_date=self.week,
+            planned_work="今天的工作",
+            tomorrow_plan="需要撤掉的次日计划",
+        )
+        payload = {**published(self.report), "plan1": ""}
+        loaded = self.client.get(reverse("weekly_workspace")).json()
+
+        response = self.client.post(
+            reverse("weekly_workspace"),
+            json.dumps(
+                {
+                    "week": self.week.isoformat(),
+                    "action": "draft",
+                    "data": payload,
+                    "version": loaded["versions"][self.week.isoformat()],
+                }
+            ),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        daily.refresh_from_db()
+        self.assertEqual(daily.tomorrow_plan, "")
 
     def test_next_day_plan_is_synced_and_prefilled(self):
         daily = DailyReport.objects.create(
