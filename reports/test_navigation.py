@@ -20,6 +20,7 @@ class NavigationTests(TestCase):
             "团队日报",
             "团队周报",
             "历史记录",
+            "退出",
         )
         paths = (reverse("dashboard"), reverse("center"), reverse("weekly_create"))
         for user in (self.employee, self.owner):

@@ -123,17 +123,39 @@ def workspace(request):
     if request.method == "GET":
         reports = {r.week_start: r for r in user.weekly_reports.prefetch_related("day_plans")}
         drafts = {d.week_start: d for d in user.weekly_drafts.all()}
-        records, versions = {}, {}
-        for week in reports.keys() | drafts.keys():
-            r, d = reports.get(week), drafts.get(week)
-            key = week.isoformat()
-            values = d.payload if d else published(r)
-            records[key] = {**values, "name": user.name}
-            versions[key] = version(r, d)
+        daily_reports = list(user.daily_reports.all())
         daily = {str(item.report_date): {
             "work": item.today_work, "goal": item.expected_result, "next": item.tomorrow_plan,
             "status": item.get_status_display()
-        } for item in user.daily_reports.all()}
+        } for item in daily_reports}
+        daily_by_week = {}
+        for item in daily_reports:
+            if item.report_date.weekday() > 4:
+                continue
+            monday = item.report_date - timedelta(days=item.report_date.weekday())
+            daily_by_week.setdefault(monday, []).append(item)
+        records, versions = {}, {}
+        for week in reports.keys() | drafts.keys() | daily_by_week.keys():
+            r, d = reports.get(week), drafts.get(week)
+            key = week.isoformat()
+            values = published(r) if r else {}
+            if d:
+                values = {**values, **d.payload}
+            else:
+                for item in daily_by_week.get(week, []):
+                    weekday = item.report_date.weekday()
+                    values[f"actual{weekday}"] = item.today_work
+                    values[f"issue{weekday}"] = item.blockers
+                    values[f"state{weekday}"] = str(
+                        STATUS.index(item.status) if item.status in STATUS else 0
+                    )
+                    if item.expected_result and not values.get(f"goal{weekday}"):
+                        values[f"goal{weekday}"] = item.expected_result
+            values.setdefault("date", (week + timedelta(days=4)).isoformat())
+            values.setdefault("planDone", any(values.get(f"plan{i}") for i in range(5)))
+            values.setdefault("reviewDone", False)
+            records[key] = {**values, "name": user.name}
+            versions[key] = version(r, d)
         return JsonResponse({"name": user.name, "records": records,
                              "versions": versions, "daily": daily})
 

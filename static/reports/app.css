@@ -38,7 +38,7 @@ h3 { line-height: 1.45; }
 .small { font-size: .85rem; }
 
 /* Shared header and scenery */
-.site-header { position: relative; z-index: 20; background: #fff; border-bottom: 1px solid #e0eaed; }
+.site-header { position: sticky; top: 0; z-index: 50; background: #fff; border-bottom: 1px solid #e0eaed; }
 .site-nav { display: flex; height: 76px; align-items: center; }
 .brand { display: flex; flex: none; align-items: center; gap: 10px; color: var(--text); font-size: 1.12rem; font-weight: 700; letter-spacing: .035em; line-height: 1.3; white-space: nowrap; }
 .brand img { display: block; margin-top: 1px; }
