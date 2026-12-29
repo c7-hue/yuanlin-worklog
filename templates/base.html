@@ -20,6 +20,7 @@
         <nav class="main-nav" aria-label="主导航">
             <span class="nav-caption">工作空间</span>
             <a class="nav-link" href="{% url 'center' %}"><span class="nav-icon">▤</span>汇报管理</a>
+            <a class="nav-link" href="{% url 'center' %}#budget"><span class="nav-icon">¥</span>采购审批</a>
             <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">
                 <span class="nav-icon">⌂</span>工作台
             </a>

@@ -31,7 +31,7 @@ const endpoint=document.body.dataset.center,drawer=$('drawer'),confirmBox=$('con
 const roleNames={owner:'主管理员',manager:'汇报管理员',staff:'员工'};
 const labels={work:'今日完成 / 实际成果',goal:'预期成果 / 交付物',next:'下一步工作计划',issue:'遇到的困难 / 需要协助'};
 const typeName={daily:'日报',weekly:'周报'};
-let exportRows=[],snapshot,users,me,admin,owner,activePage='hub',kind=location.hash==='#weekly'?'weekly':'daily',day=today;
+let exportRows=[],snapshot,users,me,admin,owner,activePage=location.hash==='#budget'?'budget':'hub',kind=location.hash==='#weekly'?'weekly':'daily',day=today;
 const requestedDay=new URLSearchParams(location.search).get('week');
 if(/^\d{4}-\d{2}-\d{2}$/.test(requestedDay)&&Number.isFinite(Date.parse(requestedDay)))day=requestedDay;
 let timer,keyword='',person='',flag='',from='',to='',limit=30;
@@ -58,7 +58,7 @@ async function loadDashboard(){
  render()
 }
 function who(u){return '<div class="who"><span class="avatar">'+esc(Array.from(u.name)[0])+'</span><div><strong>'+esc(u.name)+'</strong><small>'+esc(u.dept||roleNames[u.role])+'</small></div></div>'}
-function navigate(page){activePage=page;keyword=person=flag=from=to='';limit=30;render()}
+function navigate(page){if(page==='budget'||location.hash==='#budget')history.replaceState(null,'',location.pathname+(page==='budget'?'#budget':''));activePage=page;keyword=person=flag=from=to='';limit=30;render()}
 function reportTitle(k,d){return k==='daily'?cn(d):period(d)}
 function planLink(start){location.href=snapshot.planUrl+'?week='+start}
 function render(){
@@ -69,6 +69,9 @@ function render(){
  $('overview').hidden=!hub;
  $('overview').innerHTML=[['calendar','今日日报',num('daily',today)+' / '+people.length,'statDay'],['book','本周周报',num('weekly',monday(today))+' / '+people.length,'statWeek'],['history','我的汇报',snapshot.rows.filter(r=>r.uid===me.id).length+' 份','mine']].map(([pic,label,n,cmd])=>btn('<i>'+icon(pic)+'</i><span><small>'+label+'</small><strong>'+n+'</strong></span>',cmd,'')).join('');
  document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===activePage));
+ $('center').classList.toggle('finance',activePage==='budget');
+ if(activePage==='budget')return window.renderBudget();
+ $('badge').textContent=roleNames[me.role];
  $('title').textContent=hub?(admin?'团队汇报管理':'团队工作汇报'):members?'成员与权限管理':'历史工作记录';
  $('sub').textContent=hub?(kind==='daily'?cn(day)+'　'+['周日',...days,'周六'][new Date(day).getUTCDay()]:period(monday(day))):members?'管理成员账号、所属部门和汇报权限':'按成员、时间和工作内容查找已提交的汇报';
  let header=members?'<h2>员工账号</h2>':'<div class="switch">'+btn('工作日报','daily',kind==='daily'?'active':'','clip')+btn('工作周报','weekly',kind==='weekly'?'active':'','book')+'</div>';
@@ -223,7 +226,7 @@ document.addEventListener('click',e=>{
  case 'dashboard':location.href=snapshot.dashboard;break;
  }
 });
-loadDashboard().catch(e=>{$('sub').textContent='';$('center').innerHTML='<div class="empty"><p>'+esc(e.message)+'</p>'+btn('重新加载','reload','primary')+'</div>';document.querySelector('[data-act=reload]').onclick=()=>location.reload()})
+document.addEventListener('DOMContentLoaded',()=>loadDashboard().catch(e=>{$('sub').textContent='';$('center').innerHTML='<div class="empty"><p>'+esc(e.message)+'</p>'+btn('重新加载','reload','primary')+'</div>';document.querySelector('[data-act=reload]').onclick=()=>location.reload()}))
 function csvExport(){
  if(!exportRows.length)return toast('当前筛选范围内没有记录');
  const isDay=kind==='daily';

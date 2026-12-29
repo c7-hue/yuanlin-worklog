@@ -6,11 +6,13 @@
 <title>团队工作台 · 远聆创新科技</title>
 <link rel="icon" href="{% static 'weekly/logo.svg' %}"><link rel="stylesheet" href="{% static 'weekly/style.css' %}"><link rel="stylesheet" href="{% static 'weekly/center.css' %}">
 <script defer src="{% static 'weekly/word-template.js' %}"></script><script defer src="{% static 'weekly/export.js' %}"></script><script defer src="{% static 'weekly/center.js' %}"></script>
+<link rel="stylesheet" href="{% static 'weekly/budget.css' %}">
+<script defer src="{% static 'weekly/budget.js' %}"></script>
 </head>
-<body data-center="{% url 'center_api' %}"><div hidden>{% csrf_token %}</div>
+<body data-budget-url="{% url 'purchase_api' %}" data-center="{% url 'center_api' %}"><div hidden>{% csrf_token %}</div>
 <header><div class="wrap nav">
 <div class="brand"><img width="41" height="41" alt="" src="{% static 'weekly/logo.svg' %}"><div>远聆创新科技<small>LISENVA</small></div></div>
-<nav><button data-page="hub" class="active"><i data-icon="team"></i>团队汇报</button><button data-page="history"><i data-icon="history"></i>历史记录</button><button data-page="members" hidden><i data-icon="person"></i>成员管理</button></nav>
+<nav><button data-page="hub" class="active"><i data-icon="team"></i>团队汇报</button><button data-page="budget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M20 7V3L4 5Q2 5 2 8v11q0 2 2 2h17V7H3M22 11h-6a3 3 0 0 0 0 6h6zM16 14h1"/></svg>采购审批</button><button data-page="history"><i data-icon="history"></i>历史记录</button><button data-page="members" hidden><i data-icon="person"></i>成员管理</button></nav>
 <div class="account"><button id="guide" aria-label="使用说明"><i data-icon="help"></i></button><span class="divider"></span><button id="identity"><span class="avatar"><i data-icon="person"></i></span><span id="name">我的账号</span><i data-icon="down"></i></button></div>
 </div></header>
 <div class="scenery"></div>

@@ -164,3 +164,26 @@ class WeeklyDraft(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["user", "week_start"], name="one_draft_per_week")
         ]
+
+
+class PurchaseRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "待审批"
+        APPROVED = "approved", "已批准"
+        RETURNED = "returned", "已退回"
+        REJECTED = "rejected", "已拒绝"
+
+    applicant = models.ForeignKey(User, on_delete=models.PROTECT, related_name="purchases")
+    submitted = models.DateTimeField(auto_now_add=True, db_index=True)
+    detail = models.JSONField("采购明细")
+    cents = models.PositiveBigIntegerField("总额（分）")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    reviewer = models.ForeignKey(
+        User, on_delete=models.PROTECT, null=True, related_name="purchase_reviews"
+    )
+    reviewed = models.DateTimeField(null=True)
+    note = models.TextField("审批意见", blank=True)
+
+    class Meta:
+        ordering = ["-submitted", "-pk"]
+        verbose_name = verbose_name_plural = "采购申请"
