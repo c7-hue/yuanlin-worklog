@@ -179,11 +179,14 @@ class PurchaseRequest(models.Model):
     cents = models.PositiveBigIntegerField("总额（分）")
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
     reviewer = models.ForeignKey(
-        User, on_delete=models.PROTECT, null=True, related_name="purchase_reviews"
+        User, on_delete=models.PROTECT, null=True, blank=True, related_name="purchase_reviews"
     )
-    reviewed = models.DateTimeField(null=True)
+    reviewed = models.DateTimeField(null=True, blank=True)
     note = models.TextField("审批意见", blank=True)
 
     class Meta:
         ordering = ["-submitted", "-pk"]
         verbose_name = verbose_name_plural = "采购申请"
+
+    def __str__(self):
+        return f"采购申请 #{self.pk} · {self.applicant.name} · {self.cents / 100:.2f} 元"

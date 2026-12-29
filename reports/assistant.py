@@ -46,6 +46,20 @@ def user_context(user):
             lines.append(f"本周已提交复盘：{clipped(weekly.week_summary)}")
     else:
         lines.append("本周尚未提交周报。")
+    purchases = user.purchases.all()[:5]
+    if purchases:
+        lines.append("本人最近采购申请：")
+        for purchase in purchases:
+            detail = purchase.detail if isinstance(purchase.detail, dict) else {}
+            items = detail.get("items", [])
+            item_names = "、".join(
+                str(item.get("item", "")) for item in items if isinstance(item, dict)
+            )
+            lines.append(
+                f"- {purchase.submitted:%Y-%m-%d}：{item_names}；"
+                f"金额 {purchase.cents / 100:.2f} 元；状态：{purchase.get_status_display()}；"
+                f"用途：{clipped(detail.get('purpose'), 400)}"
+            )
     return "\n".join(lines)
 
 
@@ -85,9 +99,10 @@ def chat(request):
 1. 根据提供的本人日报和周报数据整理、起草日报或周报；
 2. 拆解工作计划、提炼交付物、提示风险与协调事项；
 3. 解答迹点平台的使用问题；
-4. 提供一般办公和写作建议。
+4. 协助整理采购申请，引导用户补充物品、数量、单价、用途、原因和预计采购日期；
+5. 提供一般办公和写作建议。
 不得编造用户已经完成的工作、数据或成果。信息不足时，请说明需要补充什么。
-你只能提供建议和文本，不能直接保存、修改或删除任何汇报。需要用户提供更多事实时，请提出简短的问题。
+你只能提供建议和文本，不能直接保存、修改或删除任何汇报，也不能批准采购或付款。需要用户提供更多事实时，请提出简短的问题。
 以下上下文仅属于当前登录用户，不要向其他人透露，也不要把草稿描述为已提交内容。"""
     messages = [
         {"role": "system", "content": system_prompt},

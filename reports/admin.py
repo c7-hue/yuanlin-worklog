@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
-from .models import DailyReport, User, WeeklyDayPlan, WeeklyReport
+from .models import DailyReport, PurchaseRequest, User, WeeklyDayPlan, WeeklyReport
 
 
 @admin.register(User)
@@ -37,4 +37,16 @@ class WeeklyReportAdmin(admin.ModelAdmin):
     search_fields = ("user__username", "user__display_name", "week_summary")
     readonly_fields = ("created_at", "updated_at")
     inlines = (WeeklyDayPlanInline,)
+
+
+@admin.register(PurchaseRequest)
+class PurchaseRequestAdmin(admin.ModelAdmin):
+    list_display = ("id", "applicant", "amount_yuan", "status", "submitted", "reviewer")
+    list_filter = ("status", "submitted")
+    search_fields = ("applicant__username", "applicant__display_name", "note")
+    readonly_fields = ("submitted", "reviewed")
+
+    @admin.display(description="申请金额（元）", ordering="cents")
+    def amount_yuan(self, obj):
+        return f"{obj.cents / 100:.2f}"
 
