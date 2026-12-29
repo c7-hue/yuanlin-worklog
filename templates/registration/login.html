@@ -5,48 +5,44 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>登录 · 迹点 Worklog</title>
-    <link rel="icon" href="{% static 'reports/favicon.svg' %}" type="image/svg+xml">
+    <link rel="icon" href="{% static 'weekly/logo.svg' %}">
     <link rel="stylesheet" href="{% static 'reports/app.css' %}">
 </head>
 <body class="login-page">
-<main class="login-shell">
-    <section class="login-intro">
-        <a class="brand brand-light" href="#">
-            <span class="brand-mark">迹</span>
-            <span class="brand-name">迹点<small>TEAM WORKLOG</small></span>
+<header class="site-header">
+    <div class="wrap site-nav">
+        <a class="brand" href="#">
+            <img src="{% static 'weekly/logo.svg' %}" width="42" height="42" alt="">
+            <span>远聆创新科技<small>LISENVA</small></span>
         </a>
-        <div class="intro-copy">
-            <p class="eyebrow light">SMALL STEPS, SHARED PROGRESS</p>
-            <h1>每一步进展，<br>都值得被看见。</h1>
-            <p>记录每天的工作，沉淀每周的思考。<br>让团队保持同步，让协作更加简单。</p>
-        </div>
-        <div class="intro-grid" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span><span></span>
-        </div>
-        <p class="intro-footer">为团队而做 · 简洁、专注、可靠</p>
+        <span class="login-header-note">团队工作汇报平台</span>
+    </div>
+</header>
+<div class="scenery" aria-hidden="true"></div>
+<main class="wrap login-content">
+    <section class="login-intro">
+        <p class="eyebrow">SMALL STEPS, SHARED PROGRESS</p>
+        <h1>每一步进展，<br>都值得被看见。</h1>
+        <p>记录每天的工作，沉淀每周的思考。<br>让团队保持同步，让协作更加简单。</p>
     </section>
-    <section class="login-panel">
-        <div class="login-box">
-            <p class="eyebrow">WELCOME BACK</p>
-            <h2>欢迎回来</h2>
-            <p class="muted login-subtitle">使用团队账号登录，继续今天的工作。</p>
-            {% if form.non_field_errors %}
-                <div class="form-alert">账号或密码不正确，请重新输入。</div>
-            {% endif %}
-            <form method="post" class="login-form">
-                {% csrf_token %}
-                {% for field in form %}
-                    <div class="form-group {% if field.errors %}has-error{% endif %}">
-                        {{ field.label_tag }}
-                        {{ field }}
-                        {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-                    </div>
-                {% endfor %}
-                {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-                <button class="button button-primary button-block" type="submit">登录工作台 <span>→</span></button>
-            </form>
-            <p class="login-help">还没有账号或忘记密码？请联系团队管理员。</p>
-        </div>
+    <section class="panel login-card">
+        <p class="eyebrow">WELCOME BACK</p>
+        <h2>欢迎回来</h2>
+        <p class="muted login-subtitle">使用团队账号登录，继续今天的工作。</p>
+        {% if form.non_field_errors %}<div class="form-alert">账号或密码不正确，请重新输入。</div>{% endif %}
+        <form method="post" class="login-form">
+            {% csrf_token %}
+            {% for field in form %}
+                <div class="form-group {% if field.errors %}has-error{% endif %}">
+                    {{ field.label_tag }}
+                    {{ field }}
+                    {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                </div>
+            {% endfor %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+            <button class="button button-primary button-block" type="submit">登录工作台 <span>→</span></button>
+        </form>
+        <p class="login-help">还没有账号或忘记密码？请联系团队管理员。</p>
     </section>
 </main>
 </body>

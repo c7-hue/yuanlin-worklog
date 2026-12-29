@@ -5,7 +5,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>团队工作台 · 远聆创新科技</title>
 <link rel="icon" href="{% static 'weekly/logo.svg' %}"><link rel="stylesheet" href="{% static 'weekly/style.css' %}"><link rel="stylesheet" href="{% static 'weekly/center.css' %}">
+<link rel="stylesheet" href="{% static 'reports/assistant.css' %}">
 <script defer src="{% static 'weekly/word-template.js' %}"></script><script defer src="{% static 'weekly/export.js' %}"></script><script defer src="{% static 'weekly/center.js' %}"></script>
+<script defer src="{% static 'reports/assistant.js' %}"></script>
 </head>
 <body data-center="{% url 'center_api' %}"><div hidden>{% csrf_token %}</div>
 <header><div class="wrap nav">
@@ -20,4 +22,5 @@
 <footer>每周有计划<span>·</span>每天有安排<span>·</span>周五有复盘</footer>
 </main>
 <dialog id="drawer"></dialog><dialog id="confirm"></dialog><div id="toast" role="status"></div>
+{% include 'reports/_ai_assistant.html' %}
 </body></html>

@@ -7,10 +7,12 @@
 <title>每周工作计划 · 远聆创新科技</title>
 <link rel="icon" href="{% static 'weekly/logo.svg' %}">
 <link rel="stylesheet" href="{% static 'weekly/style.css' %}">
+<link rel="stylesheet" href="{% static 'reports/assistant.css' %}">
 <script defer src="{% static 'weekly/word-template.js' %}"></script>
 <script defer src="{% static 'weekly/export.js' %}"></script>
 <script defer src="{% static 'weekly/adapter.js' %}"></script>
 <script defer src="{% static 'weekly/app.js' %}"></script>
+<script defer src="{% static 'reports/assistant.js' %}"></script>
 </head>
 <body data-endpoint="{% url 'weekly_workspace' %}" data-start="{{ selected_week|date:'Y-m-d' }}">
 <div hidden>{% csrf_token %}</div>
@@ -43,4 +45,5 @@
 </main>
 <dialog id="modal"></dialog>
 <div id="toast" role="status"></div>
+{% include 'reports/_ai_assistant.html' %}
 </body></html>

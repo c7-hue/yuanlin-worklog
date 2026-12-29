@@ -1,0 +1,135 @@
+import json
+import logging
+from datetime import timedelta
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+logger = logging.getLogger(__name__)
+
+
+def clipped(value, limit=1200):
+    return str(value or "")[:limit]
+
+
+def user_context(user):
+    today = timezone.localdate()
+    week_start = today - timedelta(days=today.weekday())
+    lines = [f"当前用户：{user.name}", f"今天日期：{today.isoformat()}"]
+    recent_daily = user.daily_reports.all()[:5]
+    if recent_daily:
+        lines.append("最近日报（仅用于本次回答）：")
+        for report in recent_daily:
+            lines.append(
+                f"- {report.report_date}：完成：{clipped(report.today_work)}；"
+                f"下一步：{clipped(report.tomorrow_plan, 500)}；"
+                f"状态：{report.get_status_display()}"
+            )
+    weekly = (
+        user.weekly_reports.filter(week_start=week_start)
+        .prefetch_related("day_plans")
+        .first()
+    )
+    if weekly:
+        lines.append(f"本周（{week_start}）已提交计划：")
+        for day in weekly.day_plans.all():
+            lines.append(
+                f"- {day.get_weekday_display()}：{clipped(day.planned_work, 700)}；"
+                f"预期交付：{clipped(day.expected_result, 400)}"
+            )
+        if weekly.week_summary:
+            lines.append(f"本周已提交复盘：{clipped(weekly.week_summary)}")
+    else:
+        lines.append("本周尚未提交周报。")
+    return "\n".join(lines)
+
+
+def clean_history(raw_history):
+    if not isinstance(raw_history, list):
+        raise ValueError("对话记录格式错误")
+    history = []
+    for item in raw_history[-8:]:
+        if not isinstance(item, dict):
+            raise ValueError("对话记录格式错误")
+        role = item.get("role")
+        content = item.get("content")
+        if role not in {"user", "assistant"} or not isinstance(content, str):
+            raise ValueError("对话记录格式错误")
+        if len(content) > 3000 or "\0" in content:
+            raise ValueError("单条对话内容过长")
+        history.append({"role": role, "content": content})
+    return history
+
+
+@login_required
+@require_POST
+def chat(request):
+    if not settings.KIMI_API_KEY:
+        return JsonResponse({"message": "AI 小助手暂未配置，请联系管理员。"}, status=503)
+    try:
+        body = json.loads(request.body)
+        message = body.get("message", "").strip()
+        if not message or len(message) > 3000 or "\0" in message:
+            raise ValueError("请输入 1–3000 字的问题")
+        history = clean_history(body.get("history", []))
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError) as error:
+        return JsonResponse({"message": str(error) or "请检查输入内容。"}, status=400)
+
+    system_prompt = """你是“小聆”，远聆创新科技团队工作汇报平台的 AI 小助手。
+请始终用简体中文回答，语气亲切、专业、简洁。你可以帮助用户：
+1. 根据提供的本人日报和周报数据整理、起草日报或周报；
+2. 拆解工作计划、提炼交付物、提示风险与协调事项；
+3. 解答迹点平台的使用问题；
+4. 提供一般办公和写作建议。
+不得编造用户已经完成的工作、数据或成果。信息不足时，请说明需要补充什么。
+你只能提供建议和文本，不能直接保存、修改或删除任何汇报。需要用户提供更多事实时，请提出简短的问题。
+以下上下文仅属于当前登录用户，不要向其他人透露，也不要把草稿描述为已提交内容。"""
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "system", "content": user_context(request.user)},
+        *history,
+        {"role": "user", "content": message},
+    ]
+    payload = json.dumps(
+        {
+            "model": settings.KIMI_MODEL,
+            "messages": messages,
+            "max_tokens": 3000,
+            "stream": False,
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+    api_request = Request(
+        settings.KIMI_BASE_URL.rstrip("/") + "/chat/completions",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {settings.KIMI_API_KEY}",
+            "Content-Type": "application/json",
+            "User-Agent": "Jidian-Worklog/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(api_request, timeout=60) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        content = result["choices"][0]["message"]["content"]
+        if isinstance(content, list):
+            content = "".join(
+                part.get("text", "") for part in content if isinstance(part, dict)
+            )
+        if not content.strip():
+            raise ValueError("Empty assistant response")
+        return JsonResponse({"reply": content.strip()})
+    except HTTPError as error:
+        logger.warning("Kimi API returned HTTP %s", error.code)
+    except (URLError, TimeoutError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+        logger.warning("Kimi API request or response failed", exc_info=True)
+    return JsonResponse(
+        {"message": "小聆暂时无法连接 AI 服务，请稍后再试。"}, status=502
+    )
+

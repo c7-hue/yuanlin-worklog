@@ -1,11 +1,12 @@
 from django.urls import path
 
-from . import views, workspace, center
+from . import views, workspace, center, assistant
 
 urlpatterns = [
     path("center/", center.index, name="center"),
     path("center/data/", center.api, name="center_api"),
     path("weekly/workspace/", workspace.workspace, name="weekly_workspace"),
+    path("assistant/", assistant.chat, name="assistant_chat"),
     path("", views.dashboard, name="dashboard"),
     path("my/", views.history, name="history"),
     path("daily/new/", views.daily_edit, name="daily_create"),
