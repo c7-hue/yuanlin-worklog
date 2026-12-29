@@ -1,0 +1,23 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>团队工作台 · 远聆创新科技</title>
+<link rel="icon" href="{% static 'weekly/logo.svg' %}"><link rel="stylesheet" href="{% static 'weekly/style.css' %}"><link rel="stylesheet" href="{% static 'weekly/center.css' %}">
+<script defer src="{% static 'weekly/word-template.js' %}"></script><script defer src="{% static 'weekly/export.js' %}"></script><script defer src="{% static 'weekly/center.js' %}"></script>
+</head>
+<body data-center="{% url 'center_api' %}"><div hidden>{% csrf_token %}</div>
+<header><div class="wrap nav">
+<div class="brand"><img width="41" height="41" alt="" src="{% static 'weekly/logo.svg' %}"><div>远聆创新科技<small>LISENVA</small></div></div>
+<nav><button data-page="hub" class="active"><i data-icon="team"></i>团队汇报</button><button data-page="history"><i data-icon="history"></i>历史记录</button><button data-page="members" hidden><i data-icon="person"></i>成员管理</button></nav>
+<div class="account"><button id="guide" aria-label="使用说明"><i data-icon="help"></i></button><span class="divider"></span><button id="identity"><span class="avatar"><i data-icon="person"></i></span><span id="name">我的账号</span><i data-icon="down"></i></button></div>
+</div></header>
+<div class="scenery"></div>
+<main class="wrap">
+<section class="intro"><div><h1 id="title">团队工作台</h1><span id="badge"></span></div><div id="sub">正在载入团队记录…</div></section>
+<section class="paper" id="center"></section>
+<footer>每周有计划<span>·</span>每天有安排<span>·</span>周五有复盘</footer>
+</main>
+<dialog id="drawer"></dialog><dialog id="confirm"></dialog><div id="toast" role="status"></div>
+</body></html>

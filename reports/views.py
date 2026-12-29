@@ -135,6 +135,12 @@ def weekly_edit(request, report_id=None):
         if report_id
         else WeeklyReport(user=request.user)
     )
+    if request.method == "GET" and request.GET.get("classic") != "1":
+        week = report.week_start if report_id else parse_date(request.GET.get("week"), current_week_start())
+        if not 1901 <= week.year <= 9998:
+            week = current_week_start()
+        week -= timedelta(days=week.weekday())
+        return render(request, "reports/workspace.html", {"selected_week": week})
     if request.method == "POST":
         form = WeeklyReportForm(request.POST, instance=report)
         day_formset = build_day_formset(report, data=request.POST)
@@ -144,6 +150,7 @@ def weekly_edit(request, report_id=None):
                     saved_report = form.save()
                     day_formset.instance = saved_report
                     day_formset.save()
+                    request.user.weekly_drafts.filter(week_start=saved_report.week_start).delete()
             except IntegrityError:
                 form.add_error(None, "保存失败，请检查这一周和每日安排是否重复。")
             else:
@@ -181,8 +188,11 @@ def weekly_edit(request, report_id=None):
 @login_required
 @require_POST
 def weekly_delete(request, report_id):
-    report = get_object_or_404(WeeklyReport, pk=report_id, user=request.user)
-    report.delete()
+    with transaction.atomic():
+        User.objects.select_for_update().get(pk=request.user.pk)
+        report = get_object_or_404(WeeklyReport, pk=report_id, user=request.user)
+        request.user.weekly_drafts.filter(week_start=report.week_start).delete()
+        report.delete()
     messages.success(request, "周报已删除。")
     return redirect("history")
 
@@ -335,7 +345,7 @@ def export_weekly(request):
         output.append(
             [
                 selected_week.isoformat(),
-                (selected_week + timedelta(days=6)).isoformat(),
+                (selected_week + timedelta(days=4)).isoformat(),
                 csv_safe(member.name),
                 csv_safe(member.username),
                 csv_safe(member.department),
@@ -347,6 +357,8 @@ def export_weekly(request):
                 csv_safe(weekly.risks if weekly else ""),
                 csv_safe(weekly.support_needed if weekly else ""),
                 csv_safe(weekly.next_week_plan if weekly else ""),
+                csv_safe(weekly.plan_help if weekly else ""),
+                weekly.review_date.isoformat() if weekly and weekly.review_date else "",
             ]
         )
     return csv_response(
@@ -365,6 +377,8 @@ def export_weekly(request):
             "本周遇到的问题 / 风险",
             "需要团队或负责人协助的事项",
             "下周优先推进的工作",
+            "协助人、事项与时限",
+            "复盘日期",
         ],
         output,
     )
