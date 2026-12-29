@@ -39,5 +39,3 @@ class NavigationTests(TestCase):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("dashboard"))
         self.assertContains(response, "管理后台")
-
-
