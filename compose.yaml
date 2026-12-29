@@ -18,7 +18,10 @@ services:
       start_period: 30s
 
   web:
-    build: .
+    build:
+      context: .
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
     restart: unless-stopped
     depends_on:
       db:
