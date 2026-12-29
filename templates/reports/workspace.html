@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>每周工作计划 · 远聆创新科技</title>
-<link rel="icon" href="{% static 'weekly/logo.svg' %}">
+<link rel="icon" href="{% static 'reports/company-logo.png' %}">
 <link rel="stylesheet" href="{% static 'weekly/style.css' %}">
 <link rel="stylesheet" href="{% static 'weekly/navigation.css' %}">
 <link rel="stylesheet" href="{% static 'reports/assistant.css' %}">
@@ -18,7 +18,7 @@
 <body data-endpoint="{% url 'weekly_workspace' %}" data-start="{{ selected_week|date:'Y-m-d' }}">
 <div hidden>{% csrf_token %}</div>
 <header><div class="wrap nav">
-<div class="brand"><img alt="" width="41" height="41" src="{% static 'weekly/logo.svg' %}"><div>远聆创新科技<small>LISENVA</small></div></div>
+<div class="brand"><img alt="" width="41" height="41" src="{% static 'reports/company-logo.png' %}"><div>远聆创新科技<small>LISENVA</small></div></div>
 <nav class="company-nav"><a href="{% url 'dashboard' %}">工作台</a><a href="{% url 'center' %}">汇报中心</a><a href="{% url 'center' %}#budget">采购审批</a><a href="{% url 'daily_create' %}">写日报</a><button id="home" class="active"><i data-icon="calendar"></i>每周计划</button><a href="{% url 'team_daily' %}">团队日报</a><a href="{% url 'team_weekly' %}" id="team">团队周报</a><button id="archives"><i data-icon="history"></i>历史记录</button></nav>
 <div class="account"><button id="guide" title="填写说明" aria-label="填写说明"><i data-icon="help"></i></button><span class="divider"></span><button id="identity"><span class="avatar"><i data-icon="person"></i></span><span id="name">填写姓名</span><i data-icon="pen"></i></button><form class="logout-form" method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout-button" type="submit" aria-label="退出登录">退出</button></form></div>
 </div></header>
