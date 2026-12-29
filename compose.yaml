@@ -42,6 +42,9 @@ services:
       DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-}
       DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-}
       DJANGO_SUPERUSER_DISPLAY_NAME: ${DJANGO_SUPERUSER_DISPLAY_NAME:-系统管理员}
+      KIMI_API_KEY: ${KIMI_API_KEY:-}
+      KIMI_BASE_URL: ${KIMI_BASE_URL:-https://api.kimi.com/coding/v1}
+      KIMI_MODEL: ${KIMI_MODEL:-k3.2-flash}
     ports:
       - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8000}:8000"
     healthcheck:
