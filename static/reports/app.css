@@ -117,6 +117,8 @@ h3 { line-height: 1.45; }
 .report-list-copy { min-width: 0; flex: 1; }
 .report-list-copy strong { font-size: .85rem; }
 .report-list-copy p { margin-top: 3px; color: var(--muted); font-size: .8rem; }
+.report-list-item { align-items: flex-start; padding: 18px 20px; }
+.report-list-copy .clamp { display: block; overflow: visible; -webkit-box-orient: initial; -webkit-line-clamp: unset; white-space: normal; overflow-wrap: anywhere; }
 .row-arrow { color: var(--teal); }
 .activity-panel { padding: 24px 20px 20px; }
 .activity-list { margin-bottom: 18px; }

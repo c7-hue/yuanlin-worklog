@@ -30,10 +30,10 @@ class DailyReport(models.Model):
         User, on_delete=models.CASCADE, related_name="daily_reports", verbose_name="成员"
     )
     report_date = models.DateField("日期", default=timezone.localdate)
-    today_work = models.TextField("今天目标完成")
+    planned_work = models.TextField("今天目标完成")
     expected_result = models.TextField("预期成果 / 交付物", blank=True)
     tomorrow_plan = models.TextField("下一步工作计划")
-    blockers = models.TextField("是否遇到困难 / 需要协助", blank=True)
+    difficulty = models.TextField("是否遇到困难 / 需要协助", blank=True)
     status = models.CharField(
         "完成状态", max_length=20, choices=Status.choices, default=Status.COMPLETED
     )

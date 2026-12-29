@@ -32,10 +32,10 @@ class DailySyncTests(TestCase):
         daily = DailyReport.objects.create(
             user=self.user,
             report_date=self.day,
-            today_work="今天完成的实际成果",
+            planned_work="今天完成的实际成果",
             expected_result="交付文档",
             tomorrow_plan="明天继续",
-            blockers="需要接口支持",
+            difficulty="需要接口支持",
             status="partial",
         )
         weekday = self.day.weekday()
@@ -46,7 +46,7 @@ class DailySyncTests(TestCase):
         self.assertEqual(day.status, "partial")
         self.assertEqual(day.actual_completion, "")
 
-        daily.today_work = "修改后的实际成果"
+        daily.planned_work = "修改后的实际成果"
         daily.status = "completed"
         daily.save()
         day.refresh_from_db()
@@ -62,7 +62,7 @@ class DailySyncTests(TestCase):
         DailyReport.objects.create(
             user=self.user,
             report_date=self.day,
-            today_work="同步到公开周报和私人草稿",
+            planned_work="同步到公开周报和私人草稿",
             tomorrow_plan="下一步",
             status="completed",
         )
@@ -76,7 +76,7 @@ class DailySyncTests(TestCase):
         DailyReport.objects.create(
             user=other,
             report_date=self.day,
-            today_work="只有日报时也能在周报工作区看到",
+            planned_work="只有日报时也能在周报工作区看到",
             expected_result="同步交付物",
             tomorrow_plan="下一步",
             status="completed",
@@ -96,7 +96,7 @@ class DailySyncTests(TestCase):
         daily = DailyReport.objects.create(
             user=self.user,
             report_date=self.day,
-            today_work="日报原内容",
+            planned_work="日报原内容",
             tomorrow_plan="保留下一步计划",
         )
         day = self.report.day_plans.get(weekday=self.day.weekday())
@@ -106,9 +106,9 @@ class DailySyncTests(TestCase):
         day.status = "completed"
         day.save()
         daily.refresh_from_db()
-        self.assertEqual(daily.today_work, "周报修改后的计划")
+        self.assertEqual(daily.planned_work, "周报修改后的计划")
         self.assertEqual(daily.expected_result, "周报交付物")
-        self.assertEqual(daily.blockers, "周报困难")
+        self.assertEqual(daily.difficulty, "周报困难")
         self.assertEqual(daily.status, "completed")
         self.assertEqual(daily.tomorrow_plan, "保留下一步计划")
 
@@ -120,18 +120,18 @@ class DailySyncTests(TestCase):
         day.status = "partial"
         day.save()
         response = self.client.get(reverse("daily_create"), {"date": self.day})
-        self.assertEqual(response.context["form"].initial["today_work"], "周报已有的工作")
+        self.assertEqual(response.context["form"].initial["planned_work"], "周报已有的工作")
         self.assertEqual(
             response.context["form"].initial["expected_result"], "周报已有的交付物"
         )
-        self.assertEqual(response.context["form"].initial["blockers"], "周报已有的困难")
+        self.assertEqual(response.context["form"].initial["difficulty"], "周报已有的困难")
         self.assertEqual(response.context["form"].initial["status"], "partial")
 
     def test_next_day_plan_is_synced_and_prefilled(self):
         daily = DailyReport.objects.create(
             user=self.user,
             report_date=self.day,
-            today_work="今天的计划",
+            planned_work="今天的计划",
             tomorrow_plan="明天的工作计划",
             status="partial",
         )
@@ -151,7 +151,7 @@ class DailySyncTests(TestCase):
         DailyReport.objects.create(
             user=self.user,
             report_date=saturday,
-            today_work="周末工作",
+            planned_work="周末工作",
             tomorrow_plan="下周继续",
         )
         self.assertEqual(self.report.day_plans.count(), 5)

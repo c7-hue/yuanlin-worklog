@@ -21,7 +21,7 @@ class UserAdmin(DjangoUserAdmin):
 class DailyReportAdmin(admin.ModelAdmin):
     list_display = ("user", "report_date", "status", "updated_at")
     list_filter = ("report_date", "status", "user__department")
-    search_fields = ("user__username", "user__display_name", "today_work")
+    search_fields = ("user__username", "user__display_name", "planned_work")
     readonly_fields = ("created_at", "updated_at")
 
 

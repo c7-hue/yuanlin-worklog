@@ -93,7 +93,7 @@ function dailyReference(){
  if(!entries.length)return '';
  return '<details><summary>参考本周日报（'+entries.length+' 份）</summary>'+entries.map(key=>{
    const d=daily[key];
-   return '<div class="daily-ref"><b>'+cn(key,false)+' · '+esc(d.status)+'</b><p>'+esc(d.work)+'</p><p>预期成果 / 交付物　'+esc(d.goal||'—')+'</p><p>下一步　'+esc(d.next||'—')+'</p></div>'
+   return '<div class="daily-ref"><b>'+cn(key,false)+' · '+esc(d.status)+'</b><p>'+esc(d.planned_work)+'</p><p>预期成果 / 交付物　'+esc(d.expected_result||'—')+'</p><p>下一步　'+esc(d.tomorrow_plan||'—')+'</p></div>'
  }).join('')+'</details>';
 }
 function render(){

@@ -9,6 +9,7 @@ from django.db import IntegrityError, connection, transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from .auth_forms import EmailBindForm
@@ -44,6 +45,7 @@ def active_members():
 
 
 @login_required
+@never_cache
 def dashboard(request):
     today = timezone.localdate()
     week_start = current_week_start()
@@ -81,6 +83,7 @@ def dashboard(request):
 
 
 @login_required
+@never_cache
 def history(request):
     return render(
         request,
@@ -93,6 +96,7 @@ def history(request):
 
 
 @login_required
+@never_cache
 @require_http_methods(["GET", "POST"])
 def account(request):
     if request.method == "POST" and request.POST.get("action") == "profile":
@@ -150,9 +154,9 @@ def daily_edit(request, report_id=None):
             if day_plan:
                 initial.update(
                     {
-                        "today_work": day_plan.planned_work,
+                        "planned_work": day_plan.planned_work,
                         "expected_result": day_plan.expected_result,
-                        "blockers": day_plan.difficulty,
+                        "difficulty": day_plan.difficulty,
                         "status": (
                             day_plan.status
                             if day_plan.status in DailyReport.Status.values
@@ -380,10 +384,10 @@ def export_daily(request):
             csv_safe(report.user.name),
             csv_safe(report.user.username),
             csv_safe(report.user.department),
-            csv_safe(report.today_work),
+            csv_safe(report.planned_work),
             csv_safe(report.expected_result),
             csv_safe(report.tomorrow_plan),
-            csv_safe(report.blockers),
+            csv_safe(report.difficulty),
             report.get_status_display(),
             timezone.localtime(report.updated_at).strftime("%Y-%m-%d %H:%M"),
         ]

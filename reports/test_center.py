@@ -20,7 +20,7 @@ class CenterTests(TestCase):
         cls.today = timezone.localdate()
         cls.week = cls.today - timedelta(days=cls.today.weekday())
         cls.daily = DailyReport.objects.create(user=cls.worker, report_date=cls.today,
-                                              today_work='上报', tomorrow_plan='下个任务')
+                                              planned_work='上报', tomorrow_plan='下个任务')
         cls.report = WeeklyReport.objects.create(user=cls.worker, week_start=cls.week,
                                                 week_summary='公开成绩')
         cls.report.day_plans.create(weekday=0, planned_work='原计划')
@@ -62,10 +62,10 @@ class CenterTests(TestCase):
 
     def test_admin_edits_and_removes_daily(self):
         r=self.lookup(self.admin)['daily']
-        r['data']['work']='修订内容'
+        r['data']['planned_work']='修订内容'
         self.assertEqual(self.post(r).status_code,200)
         self.daily.refresh_from_db()
-        self.assertEqual(self.daily.today_work,'修订内容')
+        self.assertEqual(self.daily.planned_work,'修订内容')
         self.assertEqual(self.daily.user,self.worker)
         self.assertEqual(self.post(r,'delete').status_code,409)
         self.assertEqual(self.post(self.lookup(self.admin)['daily'],'delete').status_code,200)
@@ -95,7 +95,7 @@ class CenterTests(TestCase):
 
     def test_daily_create_and_export_fields(self):
         self.client.force_login(self.peer)
-        data={'day':str(self.today),'uid':str(self.admin.pk),'data':{'state':'2','work':'成果','next':'计划','goal':'交付','issue':'风险'}}
+        data={'day':str(self.today),'uid':str(self.admin.pk),'data':{'state':'2','planned_work':'成果','tomorrow_plan':'计划','expected_result':'交付','difficulty':'风险'}}
         self.assertEqual(self.post(data).status_code,200)
         self.assertEqual(self.post(data).status_code,409)
         self.assertEqual(DailyReport.objects.get(user=self.peer).expected_result,'交付')

@@ -29,7 +29,7 @@ const questions=['本周最重要的工作成果','未完成的工作及原因',
 const hints=['记录实际完成的主要成果，可粘贴文件链接','哪些计划没有完成？主要原因是什么？','是否影响工作进度或交付质量？','需要谁提供什么支持？','列出下周最重要的 1–3 项工作'];
 const endpoint=document.body.dataset.center,drawer=$('drawer'),confirmBox=$('confirm');
 const roleNames={owner:'主管理员',manager:'汇报管理员',staff:'员工'};
-const labels={work:'今天目标完成',goal:'预期成果 / 交付物',next:'下一步工作计划',issue:'遇到的困难 / 需要协助'};
+const labels={planned_work:'今天目标完成',expected_result:'预期成果 / 交付物',tomorrow_plan:'下一步工作计划',difficulty:'遇到的困难 / 需要协助'};
 const typeName={daily:'日报',weekly:'周报'};
 let exportRows=[],snapshot,users,me,admin,owner,activePage=location.hash==='#budget'?'budget':'hub',kind=location.hash==='#weekly'?'weekly':'daily',day=today;
 const requestedDay=new URLSearchParams(location.search).get('week');
@@ -115,7 +115,7 @@ function listRows(){
   total=rows.length;
   if(!hub)$('summary').textContent='共 '+total+' 条';
   content=header(['成员 / 部门',kind==='daily'?'汇报日期':'工作周','工作内容','提交状态','操作'])+rows.slice(0,limit).map(r=>{
-   const u=users[r.uid],d=r.data,brief=d.work||d.review0||days.map((_,i)=>d['plan'+i]).find(Boolean)||'';
+   const u=users[r.uid],d=r.data,brief=d.planned_work||d.review0||days.map((_,i)=>d['plan'+i]).find(Boolean)||'';
    let buttons=r.id?btn('查看','view:'+r.id,'')+((admin||u.id===me.id)?btn('编辑','edit:'+r.id,''):'')+btn('导出','word:'+r.id,''):u.id===me.id&&(kind==='weekly'||when<=today)?btn('去填写','fill',''):'<span class="muted">—</span>';
    return '<div class="line">'+who(u)+'<div>'+esc(r.day)+(kind==='weekly'?'<small>至 '+add(r.day,4)+'</small>':'')+'</div><div class="cut">'+esc(brief||'—')+(r.id?'<small>'+esc(kind==='daily'?states[d.state]:d.reviewDone?'已复盘':'待复盘')+'</small>':'')+'</div><div>'+marked(r.id?'已提交':'未提交',!!r.id)+'</div><div class="rowbtn">'+buttons+'</div></div>'
   }).join('');
@@ -233,7 +233,7 @@ function csvExport(){
  const head=['姓名','部门','日期','提交状态',...(isDay?['完成状态',...Object.values(labels)]:['周五','需要协调的事项','协助人和时限',...questions,...days.flatMap(day=>['计划','交付物','困难','实际情况','完成状态'].map(t=>day+t))])];
  const data=exportRows.map(r=>{
   const d=r.data,u=users[r.uid];
-  return [u.name,u.dept,r.day,r.id?'已提交':'未提交',...(isDay?[states[d.state],d.work,d.goal,d.next,d.issue]:[add(r.day,4),d.coord,d.help,...questions.map((_,i)=>d['review'+i]),...days.flatMap((_,i)=>[d['plan'+i],d['goal'+i],d['issue'+i],d['actual'+i],states[d['state'+i]]])])]
+  return [u.name,u.dept,r.day,r.id?'已提交':'未提交',...(isDay?[states[d.state],d.planned_work,d.expected_result,d.tomorrow_plan,d.difficulty]:[add(r.day,4),d.coord,d.help,...questions.map((_,i)=>d['review'+i]),...days.flatMap((_,i)=>[d['plan'+i],d['goal'+i],d['issue'+i],d['actual'+i],states[d['state'+i]]])])]
  });
  const quote=v=>{const s=String(v??'');return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'};
  const a=document.createElement('a');

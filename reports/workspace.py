@@ -125,7 +125,8 @@ def workspace(request):
         drafts = {d.week_start: d for d in user.weekly_drafts.all()}
         daily_reports = list(user.daily_reports.all())
         daily = {str(item.report_date): {
-            "work": item.today_work, "goal": item.expected_result, "next": item.tomorrow_plan,
+            "planned_work": item.planned_work, "expected_result": item.expected_result, "tomorrow_plan": item.tomorrow_plan,
+            "difficulty": item.difficulty,
             "status": item.get_status_display()
         } for item in daily_reports}
         daily_by_week = {}
@@ -151,9 +152,9 @@ def workspace(request):
             else:
                 for item in daily_by_week.get(week, []):
                     weekday = item.report_date.weekday()
-                    values[f"plan{weekday}"] = item.today_work
+                    values[f"plan{weekday}"] = item.planned_work
                     values[f"goal{weekday}"] = item.expected_result
-                    values[f"issue{weekday}"] = item.blockers
+                    values[f"issue{weekday}"] = item.difficulty
                     values[f"state{weekday}"] = str(
                         STATUS.index(item.status) if item.status in STATUS else 0
                     )

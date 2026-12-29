@@ -23,10 +23,10 @@
     {% for report in reports %}
         <article class="panel team-report-card">
             <header class="report-author"><span class="avatar">{{ report.user.name|slice:":1" }}</span><div><h3>{{ report.user.name }}</h3><p>{{ report.user.department|default:"团队成员" }} · {{ report.user.username }}</p></div><time>{{ report.updated_at|date:"H:i" }}</time><span class="status {% if report.status == 'completed' %}done{% endif %}">{{ report.get_status_display }}</span></header>
-            <div class="report-section"><h4><span class="section-marker green"></span>今天目标完成</h4><p>{{ report.today_work|linebreaksbr }}</p></div>
+            <div class="report-section"><h4><span class="section-marker green"></span>今天目标完成</h4><p>{{ report.planned_work|linebreaksbr }}</p></div>
             {% if report.expected_result %}<div class="report-section"><h4><span class="section-marker green"></span>预期成果 / 交付物</h4><p>{{ report.expected_result|linebreaksbr }}</p></div>{% endif %}
             <div class="report-section"><h4><span class="section-marker blue"></span>下一步工作计划</h4><p>{{ report.tomorrow_plan|linebreaksbr }}</p></div>
-            {% if report.blockers %}<div class="report-section blocker-section"><h4><span class="section-marker orange"></span>是否遇到困难 / 需要协助</h4><p>{{ report.blockers|linebreaksbr }}</p></div>{% endif %}
+            {% if report.difficulty %}<div class="report-section blocker-section"><h4><span class="section-marker orange"></span>是否遇到困难 / 需要协助</h4><p>{{ report.difficulty|linebreaksbr }}</p></div>{% endif %}
             {% if report.user_id == user.id %}<footer><a class="text-link" href="{% url 'daily_edit' report.id %}">编辑我的日报 →</a></footer>{% endif %}
         </article>
     {% empty %}

@@ -85,7 +85,7 @@ class AssistantReadDataTests(TestCase):
         DailyReport.objects.create(
             user=user,
             report_date=timezone.localdate(),
-            today_work="已发布团队日报",
+            planned_work="已发布团队日报",
             tomorrow_plan="下一步",
         )
         WeeklyDraft.objects.create(

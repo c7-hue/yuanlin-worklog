@@ -16,6 +16,7 @@ from .workspace import STATUS, clean, merge_draft, published, submit, WorkspaceE
 
 
 @login_required
+@never_cache
 @require_GET
 def index(request):
     return render(request, 'reports/center.html')
@@ -40,8 +41,8 @@ def describe(user, owner):
 def serialize(record):
     is_daily = isinstance(record, DailyReport)
     if is_daily:
-        data = dict(work=record.today_work, goal=record.expected_result,
-                    next=record.tomorrow_plan, issue=record.blockers,
+        data = dict(planned_work=record.planned_work, expected_result=record.expected_result,
+                    tomorrow_plan=record.tomorrow_plan, difficulty=record.difficulty,
                     state=str(STATUS.index(record.status)))
     else:
         data = published(record)
@@ -71,14 +72,14 @@ def overview(user):
 
 
 def daily_save(obj, data):
-    keys = {'work': 'today_work', 'goal': 'expected_result',
-            'next': 'tomorrow_plan', 'issue': 'blockers'}
+    keys = {'planned_work': 'planned_work', 'expected_result': 'expected_result',
+            'tomorrow_plan': 'tomorrow_plan', 'difficulty': 'difficulty'}
     for k, field in keys.items():
         text = data.get(k, '')
         if not isinstance(text, str) or len(text) > 5000 or '\x00' in text:
             raise WorkspaceError("请检查各项内容，每项最多 5000 字。")
         setattr(obj, field, text)
-    if not obj.today_work.strip() or not obj.tomorrow_plan.strip():
+    if not obj.planned_work.strip() or not obj.tomorrow_plan.strip():
         raise WorkspaceError("实际成果和下一步计划不能为空。")
     if data.get('state') not in ('1', '2', '3', '4'):
         raise WorkspaceError("请选择完成状态。")

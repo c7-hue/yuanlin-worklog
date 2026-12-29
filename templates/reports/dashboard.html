@@ -31,7 +31,7 @@
                 <article class="writing-card daily-accent">
                     <div class="writing-card-top"><span class="report-type">今日日报</span><span class="status {% if today_report %}done{% endif %}">{% if today_report %}已完成{% else %}待填写{% endif %}</span></div>
                     <h3>{% now "m月d日" %}</h3>
-                    {% if today_report %}<p class="clamp">{{ today_report.today_work }}</p>{% else %}<p class="muted">花几分钟，记录今天完成的工作和明天的计划。</p>{% endif %}
+                    {% if today_report %}<p class="clamp">{{ today_report.planned_work }}</p>{% else %}<p class="muted">花几分钟，记录今天完成的工作和明天的计划。</p>{% endif %}
                     <a class="text-link" href="{% if today_report %}{% url 'daily_edit' today_report.id %}{% else %}{% url 'daily_create' %}{% endif %}">{% if today_report %}查看并修改{% else %}开始填写{% endif %} →</a>
                 </article>
                 <article class="writing-card weekly-accent">
@@ -50,7 +50,7 @@
                     {% for report in recent_daily %}
                         <a class="report-list-item" href="{% url 'daily_edit' report.id %}">
                             <div class="date-tile"><strong>{{ report.report_date|date:"d" }}</strong><small>{{ report.report_date|date:"M" }}</small></div>
-                            <div class="report-list-copy"><strong>{{ report.report_date|date:"Y年m月d日" }}</strong><p class="clamp">{{ report.today_work }}</p></div>
+                            <div class="report-list-copy"><strong>{{ report.report_date|date:"Y年m月d日" }}</strong><p class="clamp">{{ report.planned_work }}</p></div>
                             <span class="row-arrow">→</span>
                         </a>
                     {% endfor %}
@@ -67,7 +67,7 @@
                 {% for report in recent_activity %}
                     <a class="activity-item" href="{% url 'team_daily' %}?date={{ report.report_date|date:'Y-m-d' }}">
                         <span class="avatar avatar-soft">{{ report.user.name|slice:":1" }}</span>
-                        <div><strong>{{ report.user.name }}</strong><p class="clamp">{{ report.today_work }}</p><small>{{ report.report_date|date:"m月d日" }} · {{ report.user.department|default:"团队成员" }}</small></div>
+                        <div><strong>{{ report.user.name }}</strong><p class="clamp">{{ report.planned_work }}</p><small>{{ report.report_date|date:"m月d日" }} · {{ report.user.department|default:"团队成员" }}</small></div>
                     </a>
                 {% endfor %}
             </div>

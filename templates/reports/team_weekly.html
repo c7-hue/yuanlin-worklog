@@ -41,7 +41,7 @@
                 <details class="daily-details">
                     <summary>查看本周 {{ row.dailies|length }} 份日报<span>展开 +</span></summary>
                     <div class="daily-detail-list">
-                        {% for daily in row.dailies %}<div class="daily-detail-item"><time>{{ daily.report_date|date:"m月d日" }}<br>{{ daily.get_status_display }}</time><div><strong>实际成果</strong><p>{{ daily.today_work|linebreaksbr }}</p>{% if daily.expected_result %}<strong>预期成果 / 交付物</strong><p>{{ daily.expected_result|linebreaksbr }}</p>{% endif %}<strong>下一步</strong><p>{{ daily.tomorrow_plan|linebreaksbr }}</p>{% if daily.blockers %}<strong>困难与协助</strong><p>{{ daily.blockers|linebreaksbr }}</p>{% endif %}</div></div>{% endfor %}
+                        {% for daily in row.dailies %}<div class="daily-detail-item"><time>{{ daily.report_date|date:"m月d日" }}<br>{{ daily.get_status_display }}</time><div><strong>实际成果</strong><p>{{ daily.planned_work|linebreaksbr }}</p>{% if daily.expected_result %}<strong>预期成果 / 交付物</strong><p>{{ daily.expected_result|linebreaksbr }}</p>{% endif %}<strong>下一步</strong><p>{{ daily.tomorrow_plan|linebreaksbr }}</p>{% if daily.difficulty %}<strong>困难与协助</strong><p>{{ daily.difficulty|linebreaksbr }}</p>{% endif %}</div></div>{% endfor %}
                     </div>
                 </details>
             {% endif %}

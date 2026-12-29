@@ -24,7 +24,6 @@
             <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">工作台</a>
             <a class="nav-link {% if request.resolver_match.url_name == 'center' %}active{% endif %}" href="{% url 'center' %}">汇报中心</a>
             <a class="nav-link" href="{% url 'center' %}#budget">采购审批</a>
-            <a class="nav-link {% if request.resolver_match.url_name == 'shopping_list' or request.resolver_match.url_name == 'shopping_create' or request.resolver_match.url_name == 'shopping_edit' %}active{% endif %}" href="{% url 'shopping_list' %}">待购清单</a>
             <a class="nav-link {% if 'daily_create' == request.resolver_match.url_name or 'daily_edit' == request.resolver_match.url_name %}active{% endif %}" href="{% url 'daily_create' %}">写日报</a>
             <a class="nav-link {% if 'weekly_create' == request.resolver_match.url_name or 'weekly_edit' == request.resolver_match.url_name %}active{% endif %}" href="{% url 'weekly_create' %}">每周计划</a>
             <a class="nav-link {% if request.resolver_match.url_name == 'team_daily' %}active{% endif %}" href="{% url 'team_daily' %}">团队日报</a>

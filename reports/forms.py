@@ -160,15 +160,15 @@ class DailyReportForm(forms.ModelForm):
         model = DailyReport
         fields = [
             "report_date",
-            "today_work",
+            "planned_work",
             "expected_result",
             "tomorrow_plan",
-            "blockers",
+            "difficulty",
             "status",
         ]
         widgets = {
             "report_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-            "today_work": forms.Textarea(
+            "planned_work": forms.Textarea(
                 attrs={"rows": 7, "placeholder": "今天计划完成哪些工作？建议按事项分条填写。"}
             ),
             "expected_result": forms.Textarea(
@@ -177,7 +177,7 @@ class DailyReportForm(forms.ModelForm):
             "tomorrow_plan": forms.Textarea(
                 attrs={"rows": 5, "placeholder": "明天准备推进哪些工作？"}
             ),
-            "blockers": forms.Textarea(
+            "difficulty": forms.Textarea(
                 attrs={"rows": 4, "placeholder": "遇到什么问题？需要谁协助？没有可留空。"}
             ),
         }

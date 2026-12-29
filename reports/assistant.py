@@ -28,7 +28,7 @@ def user_context(user):
         lines.append("最近日报（仅用于本次回答）：")
         for report in recent_daily:
             lines.append(
-                f"- {report.report_date}：完成：{clipped(report.today_work)}；"
+                f"- {report.report_date}：完成：{clipped(report.planned_work)}；"
                 f"下一步：{clipped(report.tomorrow_plan, 500)}；"
                 f"状态：{report.get_status_display()}"
             )
@@ -92,7 +92,7 @@ def team_context():
     daily = DailyReport.objects.select_related("user").order_by("-report_date", "-updated_at")[:5]
     for report in daily:
         lines.append(
-            f"- 团队日报 {report.report_date} / {report.user.name}：{clipped(report.today_work, 700)}"
+            f"- 团队日报 {report.report_date} / {report.user.name}：{clipped(report.planned_work, 700)}"
         )
     weekly = WeeklyReport.objects.select_related("user").order_by("-week_start", "-updated_at")[:4]
     for report in weekly:

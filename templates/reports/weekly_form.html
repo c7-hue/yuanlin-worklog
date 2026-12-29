@@ -42,7 +42,7 @@
         {% for daily in related_daily %}
             <details class="reference-item" {% if forloop.first %}open{% endif %}>
                 <summary>{{ daily.report_date|date:"m月d日" }}<span>+</span></summary>
-                <div><strong>实际成果 · {{ daily.get_status_display }}</strong><p>{{ daily.today_work|linebreaksbr }}</p>{% if daily.expected_result %}<strong>预期成果 / 交付物</strong><p>{{ daily.expected_result|linebreaksbr }}</p>{% endif %}<strong>下一步计划</strong><p>{{ daily.tomorrow_plan|linebreaksbr }}</p></div>
+                <div><strong>实际成果 · {{ daily.get_status_display }}</strong><p>{{ daily.planned_work|linebreaksbr }}</p>{% if daily.expected_result %}<strong>预期成果 / 交付物</strong><p>{{ daily.expected_result|linebreaksbr }}</p>{% endif %}<strong>下一步计划</strong><p>{{ daily.tomorrow_plan|linebreaksbr }}</p></div>
             </details>
         {% empty %}
             <div class="empty-state compact"><p>这一周还没有填写日报。</p></div>

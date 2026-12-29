@@ -32,10 +32,10 @@ class ReportViewTests(TestCase):
     def daily_data(self, **overrides):
         data = {
             "report_date": self.today.isoformat(),
-            "today_work": "完成需求评审与原型设计",
+            "planned_work": "完成需求评审与原型设计",
             "expected_result": "可评审的产品原型与需求文档",
             "tomorrow_plan": "推进开发联调",
-            "blockers": "需要确认接口文档",
+            "difficulty": "需要确认接口文档",
             "status": "partial",
         }
         data.update(overrides)
@@ -102,7 +102,7 @@ class ReportViewTests(TestCase):
         daily = DailyReport.objects.create(
             user=self.user,
             report_date=self.today,
-            today_work="完成页面检查",
+            planned_work="完成页面检查",
             tomorrow_plan="检查移动端",
         )
         weekly = WeeklyReport.objects.create(
@@ -128,7 +128,7 @@ class ReportViewTests(TestCase):
         response = self.client.post(reverse("daily_create"), self.daily_data())
         self.assertRedirects(response, reverse("dashboard"))
         report = DailyReport.objects.get(user=self.user)
-        self.assertEqual(report.today_work, "完成需求评审与原型设计")
+        self.assertEqual(report.planned_work, "完成需求评审与原型设计")
         self.assertEqual(report.expected_result, "可评审的产品原型与需求文档")
         self.assertEqual(report.status, "partial")
         self.assertEqual(report.report_date, self.today)
@@ -137,7 +137,7 @@ class ReportViewTests(TestCase):
         DailyReport.objects.create(
             user=self.user,
             report_date=self.today,
-            today_work="已有日报",
+            planned_work="已有日报",
             tomorrow_plan="已有计划",
         )
         response = self.client.post(reverse("daily_create"), self.daily_data())
@@ -157,7 +157,7 @@ class ReportViewTests(TestCase):
         report = DailyReport.objects.create(
             user=self.other,
             report_date=self.today,
-            today_work="李四的工作",
+            planned_work="李四的工作",
             tomorrow_plan="李四的计划",
         )
         response = self.client.get(reverse("daily_edit", args=[report.id]))
@@ -178,7 +178,7 @@ class ReportViewTests(TestCase):
         DailyReport.objects.create(
             user=self.other,
             report_date=self.today,
-            today_work="完成后端接口",
+            planned_work="完成后端接口",
             tomorrow_plan="编写自动化测试",
         )
         response = self.client.get(reverse("team_daily"))
@@ -193,7 +193,7 @@ class ReportViewTests(TestCase):
         DailyReport.objects.create(
             user=self.other,
             report_date=historical_date,
-            today_work="历史日报：完成架构设计",
+            planned_work="历史日报：完成架构设计",
             expected_result="架构设计文档",
             tomorrow_plan="推进开发",
         )
@@ -265,7 +265,7 @@ class ReportViewTests(TestCase):
         DailyReport.objects.create(
             user=self.other,
             report_date=self.week_start,
-            today_work="完成登录功能",
+            planned_work="完成登录功能",
             tomorrow_plan="完成汇报功能",
         )
         response = self.client.get(reverse("team_weekly"))
@@ -278,7 +278,7 @@ class ReportViewTests(TestCase):
         DailyReport.objects.create(
             user=self.user,
             report_date=self.today,
-            today_work="导出测试",
+            planned_work="导出测试",
             tomorrow_plan="继续测试",
         )
         response = self.client.get(reverse("export_daily"))
@@ -308,6 +308,6 @@ class ReportFormTests(TestCase):
     def test_daily_form_requires_work_and_plan(self):
         form = DailyReportForm(data={"report_date": timezone.localdate()})
         self.assertFalse(form.is_valid())
-        self.assertIn("today_work", form.errors)
+        self.assertIn("planned_work", form.errors)
         self.assertIn("tomorrow_plan", form.errors)
 
