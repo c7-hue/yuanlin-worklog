@@ -58,7 +58,7 @@ class PurchaseTests(TestCase):
         key = self.create_request()
         for actor in (self.employee, self.manager):
             self.assertEqual(self.post(actor, {"action": "approved", "id": key}).status_code, 403)
-        self.assertEqual(self.client.get(self.url).json(), [])
+        self.assertEqual(len(self.client.get(self.url).json()), 1)
         self.client.force_login(self.owner)
         self.assertEqual(len(self.client.get(self.url).json()), 1)
 
@@ -94,3 +94,44 @@ class PurchaseTests(TestCase):
         self.employee.is_staff = self.employee.is_superuser = True
         self.employee.save()
         self.assertEqual(self.post(self.employee, {"id": key, "action": "approved"}).status_code, 409)
+
+    def update_payload(self, key, **overrides):
+        return self.payload | {
+            "action": "update", "id": key,
+            "items": [{"item": "修改后的物品", "price": 2000, "qty": 3}],
+            **overrides,
+        }
+
+    def test_pending_request_can_be_seen_and_edited_by_all_employees(self):
+        key = self.create_request()
+        other = User.objects.create_user("other-editor")
+        response = self.post(other, self.update_payload(key))
+        self.assertEqual(response.status_code, 200)
+        record = PurchaseRequest.objects.get(pk=key)
+        self.assertEqual(record.cents, 6000)
+        self.assertEqual(record.status, "pending")
+        self.assertEqual(len(self.client.get(self.url).json()), 1)
+
+    def test_processed_request_can_be_resubmitted_by_applicant(self):
+        key = self.create_request()
+        self.assertEqual(self.post(self.owner, {"action": "approved", "id": key}).status_code, 200)
+        response = self.post(self.employee, self.update_payload(key))
+        self.assertEqual(response.status_code, 200)
+        record = PurchaseRequest.objects.get(pk=key)
+        self.assertEqual(record.status, "pending")
+        self.assertIsNone(record.reviewer)
+        self.assertIsNone(record.reviewed)
+        self.assertEqual(record.note, "")
+        self.assertEqual(record.cents, 6000)
+
+    def test_processed_request_cannot_be_resubmitted_by_other_employee(self):
+        key = self.create_request()
+        self.assertEqual(self.post(self.owner, {"action": "approved", "id": key}).status_code, 200)
+        other = User.objects.create_user("not-applicant")
+        self.assertEqual(self.post(other, self.update_payload(key)).status_code, 403)
+
+    def test_today_and_previous_three_days_are_allowed(self):
+        self.payload["due"] = str(timezone.localdate() - timedelta(days=3))
+        self.assertEqual(self.post(self.employee, self.payload).status_code, 201)
+        self.payload["due"] = str(timezone.localdate() - timedelta(days=4))
+        self.assertEqual(self.post(self.employee, self.payload).status_code, 400)

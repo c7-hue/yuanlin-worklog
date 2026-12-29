@@ -144,13 +144,12 @@ def workspace(request):
             else:
                 for item in daily_by_week.get(week, []):
                     weekday = item.report_date.weekday()
-                    values[f"actual{weekday}"] = item.today_work
+                    values[f"plan{weekday}"] = item.today_work
+                    values[f"goal{weekday}"] = item.expected_result
                     values[f"issue{weekday}"] = item.blockers
                     values[f"state{weekday}"] = str(
                         STATUS.index(item.status) if item.status in STATUS else 0
                     )
-                    if item.expected_result and not values.get(f"goal{weekday}"):
-                        values[f"goal{weekday}"] = item.expected_result
             values.setdefault("date", (week + timedelta(days=4)).isoformat())
             values.setdefault("planDone", any(values.get(f"plan{i}") for i in range(5)))
             values.setdefault("reviewDone", False)

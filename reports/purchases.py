@@ -1,8 +1,9 @@
 """Employee purchase requests and one-time decisions by the principal administrator."""
 import json
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -31,7 +32,7 @@ def field(data, key, limit, optional=False):
     return value.strip()
 
 
-def submit(user, data):
+def validated_detail(data):
     lines = data.get("items")
     if not isinstance(lines, list) or not 1 <= len(lines) <= 30:
         raise ValueError("每单请填写 1 至 30 项物品。")
@@ -52,15 +53,43 @@ def submit(user, data):
         due = date.fromisoformat(field(data, "due", 10))
     except ValueError:
         raise ValueError("请选择有效的采购日期。") from None
-    if due < timezone.localdate():
-        raise ValueError("采购日期不能早于今天。")
+    if due < timezone.localdate() - timedelta(days=3):
+        raise ValueError("采购日期只能选择今天及前三天以内的日期。")
     detail = {
         "items": items, "category": field(data, "category", 30),
         "purpose": field(data, "purpose", 1000), "reason": field(data, "reason", 1000),
         "vendor": field(data, "vendor", 200, optional=True), "due": due.isoformat(),
     }
+    return detail, total
+
+
+def submit(user, data):
+    detail, total = validated_detail(data)
     record = PurchaseRequest.objects.create(applicant=user, detail=detail, cents=total)
     return JsonResponse({"id": str(record.pk)}, status=201)
+
+
+def update(user, data):
+    key = field(data, "id", 19)
+    if not key.isascii() or not key.isdigit() or not 0 < int(key) < 2**63:
+        raise ValueError("申请编号无效。")
+    detail, total = validated_detail(data)
+    with transaction.atomic():
+        record = PurchaseRequest.objects.select_for_update().filter(pk=int(key)).first()
+        if not record:
+            return JsonResponse({"message": "采购申请不存在。"}, status=404)
+        if record.status != "pending" and record.applicant_id != user.pk and role(user) != "owner":
+            return JsonResponse(
+                {"message": "已处理的申请只能由申请人重新提交。"}, status=403
+            )
+        record.detail = detail
+        record.cents = total
+        record.status = "pending"
+        record.reviewer = None
+        record.reviewed = None
+        record.note = ""
+        record.save()
+    return JsonResponse({"id": str(record.pk)})
 
 
 def decide(user, data):
@@ -89,8 +118,6 @@ def api(request):
     owner = role(request.user) == "owner"
     if request.method == "GET":
         records = PurchaseRequest.objects.select_related("applicant", "reviewer")
-        if not owner:
-            records = records.filter(applicant=request.user)
         return JsonResponse([serialize(row) for row in records], safe=False)
     try:
         data = json.loads(request.body)
@@ -103,6 +130,8 @@ def api(request):
             if owner:
                 return JsonResponse({"message": "请由经办员工提交采购申请。"}, status=403)
             return submit(request.user, data)
+        if data.get("action") == "update":
+            return update(request.user, data)
         if not owner:
             return JsonResponse({"message": "仅主管理员可审批。"}, status=403)
         return decide(request.user, data)

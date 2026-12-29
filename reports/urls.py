@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, workspace, center, purchases, assistant
+from . import views, workspace, center, purchases, assistant, auth_views
 
 urlpatterns = [
     path("center/purchases/", purchases.api, name="purchase_api"),
@@ -8,6 +8,11 @@ urlpatterns = [
     path("center/data/", center.api, name="center_api"),
     path("weekly/workspace/", workspace.workspace, name="weekly_workspace"),
     path("assistant/", assistant.chat, name="assistant_chat"),
+    path("accounts/register/", auth_views.register, name="register"),
+    path("accounts/password-reset/", auth_views.password_reset, name="password_reset"),
+    path("accounts/email-code/", auth_views.email_code, name="email_code"),
+    path("account/", views.account, name="account"),
+    path("account/email/", auth_views.bind_email, name="bind_email"),
     path("", views.dashboard, name="dashboard"),
     path("my/", views.history, name="history"),
     path("daily/new/", views.daily_edit, name="daily_create"),

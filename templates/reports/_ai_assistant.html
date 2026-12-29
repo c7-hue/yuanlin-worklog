@@ -1,17 +1,17 @@
 {% load static %}
 <div id="ai-assistant" data-endpoint="{% url 'assistant_chat' %}">
-    <button type="button" id="ai-launcher" aria-label="打开小聆 AI 助手" aria-expanded="false">
-        <span class="ai-mascot-wrap"><img src="{% static 'reports/assistant-mascot.png' %}" alt="小聆"></span>
-        <span class="ai-launcher-copy"><strong>小聆</strong><small>AI 小助手</small></span>
+    <button type="button" id="ai-launcher" aria-label="打开远聆 AI 助手" aria-expanded="false">
+        <span class="ai-mascot-wrap"><img src="{% static 'reports/assistant-mascot.png' %}" alt="远聆"></span>
+        <span class="ai-launcher-copy"><strong>远聆</strong><small>AI 小助手</small></span>
     </button>
-    <section id="ai-panel" aria-label="小聆 AI 小助手" hidden>
+    <section id="ai-panel" aria-label="远聆 AI 小助手" hidden>
         <header class="ai-header">
             <img src="{% static 'reports/assistant-mascot.png' %}" alt="">
-            <div><strong>小聆</strong><small>远聆创新科技 · AI 小助手</small></div>
-            <button type="button" id="ai-close" aria-label="关闭小聆">×</button>
+            <div><strong>远聆</strong><small>远聆创新科技 · AI 小助手</small></div>
+            <button type="button" id="ai-close" aria-label="关闭远聆">×</button>
         </header>
         <div class="ai-welcome">
-            <strong>你好，我是小聆。</strong>
+            <strong>你好，我是远聆。</strong>
             <p>我可以帮你整理日报、总结本周计划，也可以解答平台使用问题。</p>
         </div>
         <div class="ai-suggestions" aria-label="快捷提问">
@@ -24,7 +24,7 @@
             <div class="ai-message assistant">你想先整理哪一项工作？</div>
         </div>
         <form id="ai-form">
-            <label class="sr-only" for="ai-input">向小聆提问</label>
+            <label class="sr-only" for="ai-input">向远聆提问</label>
             <textarea id="ai-input" rows="2" maxlength="3000" placeholder="输入你的工作问题…" required></textarea>
             <button type="submit" id="ai-send" aria-label="发送消息">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
@@ -33,4 +33,3 @@
         <p class="ai-footnote">内容由 AI 生成，请核对事实后再提交</p>
     </section>
 </div>
-

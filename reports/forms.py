@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.core.exceptions import ValidationError
 from django.forms import inlineformset_factory
 from django.utils import timezone
@@ -20,8 +20,8 @@ def styled_fields(form):
 
 class LoginForm(AuthenticationForm):
     username = forms.CharField(
-        label="账号",
-        widget=forms.TextInput(attrs={"autofocus": True, "placeholder": "请输入账号"}),
+        label="账号或邮箱",
+        widget=forms.TextInput(attrs={"autofocus": True, "placeholder": "请输入账号或邮箱"}),
     )
     password = forms.CharField(
         label="密码",
@@ -31,6 +31,18 @@ class LoginForm(AuthenticationForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        styled_fields(self)
+
+
+class AccountPasswordChangeForm(PasswordChangeForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].label = "当前密码"
+        self.fields["new_password1"].label = "新密码"
+        self.fields["new_password2"].label = "确认新密码"
+        self.fields["old_password"].widget.attrs["autocomplete"] = "current-password"
+        self.fields["new_password1"].widget.attrs["autocomplete"] = "new-password"
+        self.fields["new_password2"].widget.attrs["autocomplete"] = "new-password"
         styled_fields(self)
 
 
@@ -48,7 +60,7 @@ class DailyReportForm(forms.ModelForm):
         widgets = {
             "report_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "today_work": forms.Textarea(
-                attrs={"rows": 7, "placeholder": "今天完成了哪些工作？建议按事项分条填写。"}
+                attrs={"rows": 7, "placeholder": "今天计划完成哪些工作？建议按事项分条填写。"}
             ),
             "expected_result": forms.Textarea(
                 attrs={"rows": 3, "placeholder": "预期成果、交付物，或可检查的目标；也可粘贴文档链接。"}

@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="{% static 'reports/app.css' %}">
     <link rel="stylesheet" href="{% static 'reports/assistant.css' %}">
     <script defer src="{% static 'reports/app.js' %}"></script>
-    <script defer src="{% static 'reports/assistant.js' %}"></script>
+    <script defer src="{% static 'reports/assistant.js' %}?v=20261229-2"></script>
 </head>
 <body>
 <header class="site-header">
@@ -28,6 +28,7 @@
             <a class="nav-link {% if request.resolver_match.url_name == 'team_daily' %}active{% endif %}" href="{% url 'team_daily' %}">团队日报</a>
             <a class="nav-link {% if request.resolver_match.url_name == 'team_weekly' %}active{% endif %}" href="{% url 'team_weekly' %}">团队周报</a>
             <a class="nav-link {% if request.resolver_match.url_name == 'history' %}active{% endif %}" href="{% url 'history' %}">历史记录</a>
+            <a class="nav-link {% if request.resolver_match.url_name == 'account' %}active{% endif %}" href="{% url 'account' %}">个人中心</a>
         </nav>
         <div class="account">
             {% if user.is_staff %}<a class="account-link" href="{% url 'admin:index' %}">管理后台</a>{% endif %}
@@ -52,4 +53,5 @@
 {% include 'reports/_ai_assistant.html' %}
 </body>
 </html>
+
 

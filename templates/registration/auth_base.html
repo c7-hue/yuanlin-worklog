@@ -1,0 +1,40 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}账号验证{% endblock %}</title>
+    <link rel="icon" href="{% static 'reports/company-logo.png' %}">
+    <link rel="stylesheet" href="{% static 'reports/app.css' %}">
+    <script defer src="{% static 'reports/email-auth.js' %}"></script>
+</head>
+<body class="login-page">
+<header class="site-header">
+    <div class="wrap site-nav">
+        <a class="brand" href="{% url 'login' %}">
+            <img src="{% static 'reports/company-logo.png' %}" width="42" height="42" alt="">
+            <span>远聆创新科技<small>LISENVA</small></span>
+        </a>
+        <span class="login-header-note">团队工作汇报平台</span>
+    </div>
+</header>
+<div class="scenery" aria-hidden="true"></div>
+<main class="wrap login-content">
+    <section class="login-intro">
+        <p class="eyebrow">SMALL STEPS, SHARED PROGRESS</p>
+        <h1>每一步进展，<br>都值得被看见。</h1>
+        <p>记录每天的工作，沉淀每周的思考。<br>让团队保持同步，让协作更加简单。</p>
+    </section>
+    <section class="panel login-card auth-card">
+        <p class="eyebrow">WELCOME TO LISENVA</p>
+        <h2>{% block auth_heading %}{% endblock %}</h2>
+        <p class="muted login-subtitle">{% block auth_subtitle %}{% endblock %}</p>
+        {% if form.non_field_errors %}<div class="form-alert">{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+        {% block auth_form %}{% endblock %}
+        <div class="auth-links">{% block auth_links %}{% endblock %}</div>
+    </section>
+</main>
+</body>
+</html>
+

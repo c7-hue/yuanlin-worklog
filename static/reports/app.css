@@ -155,6 +155,22 @@ textarea.form-control { min-height: 96px; resize: vertical; line-height: 1.75; }
 .tip-card h3 { position: relative; margin-bottom: 6px; font-size: .88rem; }
 .tip-card p { position: relative; color: #607786; font-size: .77rem; }
 .weekly-form-layout { grid-template-columns: minmax(0, 1fr) 340px; }
+.account-layout { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(0, 1.2fr); gap: 22px; align-items: start; }
+.profile-card, .password-card { min-width: 0; padding: 27px; }
+.profile-card { text-align: center; }
+.profile-avatar { display: grid; width: 72px; height: 72px; margin: 0 auto 15px; place-items: center; color: #117d77; background: var(--teal-soft); border-radius: 50%; font-size: 1.65rem; font-weight: 650; }
+.profile-card h2 { color: var(--navy); }
+.profile-card > .muted { margin-top: 5px; font-size: .82rem; }
+.profile-list { margin-top: 24px; text-align: left; }
+.profile-list > div { display: flex; justify-content: space-between; gap: 18px; padding: 12px 0; border-top: 1px solid var(--line); font-size: .82rem; }
+.profile-list dt { color: var(--muted); }
+.profile-list dd { overflow-wrap: anywhere; text-align: right; }
+.password-tip { margin-bottom: 22px; font-size: .82rem; }
+.bind-card { grid-column: 1 / -1; padding: 27px; }
+.panel, .writing-card, .team-report-card, .history-content, .report-section, .word-day-item, .daily-reference { min-width: 0; overflow-wrap: anywhere; }
+input, textarea, select { max-width: 100%; }
+.report-list-item, .history-item, .report-author, .word-day-item > header { min-width: 0; }
+.report-section p, .history-content p, .word-day-grid p, .word-day-extra p { overflow-wrap: anywhere; }
 .daily-reference { padding: 22px; }
 .count-badge { display: inline-flex; align-items: center; padding: 4px 9px; color: #526b7b; background: #eaf0f3; border-radius: 6px; font-size: .72rem; white-space: nowrap; }
 .reference-item { border-top: 1px solid var(--line); }
@@ -261,6 +277,15 @@ textarea.form-control { min-height: 96px; resize: vertical; line-height: 1.75; }
 .login-form .form-control { min-height: 47px; }
 .login-form .button { min-height: 45px; margin-top: 4px; }
 .login-help { margin-top: 24px; color: var(--muted); font-size: .75rem; text-align: center; }
+.auth-card { max-height: calc(100vh - 110px); overflow-y: auto; }
+.auth-code-input { display: flex; gap: 8px; }
+.auth-code-input .form-control { flex: 1; min-width: 0; }
+#send-code { flex: 0 0 auto; padding: 0 12px; color: #087e79; background: #eef7f6; border: 1px solid #cde5e1; border-radius: 8px; font-size: .78rem; white-space: nowrap; }
+#send-code:hover { background: #dcf3ef; border-color: #9acbc4; }
+#send-code:disabled { cursor: default; opacity: .6; }
+.auth-links { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 17px; color: #607786; font-size: .78rem; }
+.auth-links a { color: #087e79; }
+.auth-links a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 1150px) {
     .main-nav { gap: 17px; }
@@ -269,6 +294,7 @@ textarea.form-control { min-height: 96px; resize: vertical; line-height: 1.75; }
     .dashboard-grid { grid-template-columns: 1fr; }
     .activity-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 20px; }
     .weekly-form-layout { grid-template-columns: minmax(0, 1fr) 300px; }
+    .account-layout { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 900px) {
@@ -319,12 +345,17 @@ textarea.form-control { min-height: 96px; resize: vertical; line-height: 1.75; }
     .week-navigation > div { order: -1; width: 100%; }
     .week-navigation .button { flex: 1; }
     .daily-detail-item { grid-template-columns: 1fr; gap: 5px; }
+    .profile-card, .password-card { padding: 20px; }
+    .profile-list > div { gap: 12px; }
     .messages { right: 15px; left: 15px; }
     .login-header-note { display: none; }
     .login-content { display: block; min-height: auto; }
     .login-intro { margin-bottom: 28px; }
     .login-intro h1 { font-size: 1.9rem; }
     .login-card { padding: 24px 20px; }
+    .auth-card { max-height: none; }
+    .auth-code-input { align-items: stretch; flex-direction: column; }
+    #send-code { min-height: 40px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

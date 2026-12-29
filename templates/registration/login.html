@@ -42,6 +42,7 @@
             {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
             <button class="button button-primary button-block" type="submit">登录工作台 <span>→</span></button>
         </form>
+        <div class="auth-links"><a href="{% url 'register' %}">注册新账号</a><a href="{% url 'password_reset' %}">忘记密码？</a></div>
         <p class="login-help">还没有账号或忘记密码？请联系团队管理员。</p>
     </section>
 </main>

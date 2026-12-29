@@ -29,7 +29,7 @@ const questions=['本周最重要的工作成果','未完成的工作及原因',
 const hints=['记录实际完成的主要成果，可粘贴文件链接','哪些计划没有完成？主要原因是什么？','是否影响工作进度或交付质量？','需要谁提供什么支持？','列出下周最重要的 1–3 项工作'];
 const endpoint=document.body.dataset.center,drawer=$('drawer'),confirmBox=$('confirm');
 const roleNames={owner:'主管理员',manager:'汇报管理员',staff:'员工'};
-const labels={work:'今日完成 / 实际成果',goal:'预期成果 / 交付物',next:'下一步工作计划',issue:'遇到的困难 / 需要协助'};
+const labels={work:'今天目标完成',goal:'预期成果 / 交付物',next:'下一步工作计划',issue:'遇到的困难 / 需要协助'};
 const typeName={daily:'日报',weekly:'周报'};
 let exportRows=[],snapshot,users,me,admin,owner,activePage=location.hash==='#budget'?'budget':'hub',kind=location.hash==='#weekly'?'weekly':'daily',day=today;
 const requestedDay=new URLSearchParams(location.search).get('week');

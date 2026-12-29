@@ -10,8 +10,93 @@
     const sendButton = document.getElementById("ai-send");
     const messages = document.getElementById("ai-messages");
     const history = [];
+    let dragState = null;
+    let suppressClick = false;
+
+    function positionPanel() {
+        const rect = launcher.getBoundingClientRect();
+        const panelWidth = Math.min(380, window.innerWidth - 30);
+        const desiredLeft = Math.min(
+            Math.max(8, rect.left),
+            Math.max(8, window.innerWidth - panelWidth - 8),
+        );
+        root.classList.remove("panel-left");
+        panel.style.left = `${desiredLeft - rect.left}px`;
+        panel.style.right = "auto";
+        root.classList.toggle("panel-below", rect.top < 360);
+    }
+
+    function setPosition(left, top) {
+        const maxLeft = Math.max(8, window.innerWidth - root.offsetWidth - 8);
+        const maxTop = Math.max(8, window.innerHeight - root.offsetHeight - 8);
+        root.style.left = `${Math.min(maxLeft, Math.max(8, left))}px`;
+        root.style.top = `${Math.min(maxTop, Math.max(8, top))}px`;
+        root.style.right = "auto";
+        root.style.bottom = "auto";
+        positionPanel();
+    }
+
+    try {
+        const saved = JSON.parse(localStorage.getItem("yuanling-assistant-position"));
+        if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+            setPosition(saved.left, saved.top);
+        }
+    } catch {}
+
+    launcher.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        const rect = root.getBoundingClientRect();
+        dragState = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startY: event.clientY,
+            offsetX: event.clientX - rect.left,
+            offsetY: event.clientY - rect.top,
+            moved: false,
+        };
+        try { launcher.setPointerCapture(event.pointerId); } catch {}
+    });
+
+    launcher.addEventListener("pointermove", (event) => {
+        if (!dragState) return;
+        const distance = Math.hypot(
+            event.clientX - dragState.startX,
+            event.clientY - dragState.startY,
+        );
+        if (!dragState.moved && distance < 6) return;
+        dragState.moved = true;
+        suppressClick = true;
+        setPosition(
+            event.clientX - dragState.offsetX,
+            event.clientY - dragState.offsetY,
+        );
+    });
+
+    function finishDrag() {
+        if (!dragState) return;
+        if (dragState.moved) {
+            try {
+                localStorage.setItem(
+                    "yuanling-assistant-position",
+                    JSON.stringify({ left: parseFloat(root.style.left), top: parseFloat(root.style.top) }),
+                );
+            } catch {}
+        }
+        dragState = null;
+    }
+
+    launcher.addEventListener("pointerup", finishDrag);
+    launcher.addEventListener("pointercancel", finishDrag);
+    window.addEventListener("resize", () => {
+        if (root.style.left && root.style.top) {
+            setPosition(parseFloat(root.style.left), parseFloat(root.style.top));
+        } else {
+            positionPanel();
+        }
+    });
 
     function toggle(open) {
+        positionPanel();
         panel.hidden = !open;
         launcher.setAttribute("aria-expanded", String(open));
         if (open) input.focus();
@@ -26,7 +111,14 @@
         return item;
     }
 
-    launcher.addEventListener("click", () => toggle(panel.hidden));
+    launcher.addEventListener("click", (event) => {
+        if (suppressClick) {
+            event.preventDefault();
+            suppressClick = false;
+            return;
+        }
+        toggle(panel.hidden);
+    });
     closeButton.addEventListener("click", () => toggle(false));
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && !panel.hidden) toggle(false);
@@ -56,7 +148,7 @@
         history.push({ role: "user", content: message });
         input.value = "";
         sendButton.disabled = true;
-        const loading = appendMessage("assistant", "小聆正在思考…", "loading");
+        const loading = appendMessage("assistant", "远聆正在思考…", "loading");
 
         try {
             const response = await fetch(root.dataset.endpoint, {
@@ -82,4 +174,3 @@
         }
     });
 })();
-

@@ -3,15 +3,17 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, connection, transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from .forms import DailyReportForm, WeeklyReportForm, build_day_formset
-from .models import DailyReport, User, WeeklyReport
+from .auth_forms import EmailBindForm
+from .forms import AccountPasswordChangeForm, DailyReportForm, WeeklyReportForm, build_day_formset
+from .models import DailyReport, User, WeeklyDayPlan, WeeklyReport
 from .workspace import merge_draft, published
 
 
@@ -91,6 +93,21 @@ def history(request):
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
+def account(request):
+    form = AccountPasswordChangeForm(request.user, request.POST or None)
+    email_form = EmailBindForm(request.user, initial={"email": request.user.email})
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        update_session_auth_hash(request, user)
+        messages.success(request, "密码已更新，当前登录状态已保留。")
+        return redirect("account")
+    return render(
+        request, "reports/account.html", {"form": form, "email_form": email_form}
+    )
+
+
+@login_required
 def daily_edit(request, report_id=None):
     report = (
         get_object_or_404(DailyReport, pk=report_id, user=request.user)
@@ -109,9 +126,33 @@ def daily_edit(request, report_id=None):
                 messages.success(request, "日报已保存。")
                 return redirect("dashboard")
     else:
+        selected_date = report.report_date if report_id else parse_date(
+            request.GET.get("date"), timezone.localdate()
+        )
+        initial = None if report_id else {"report_date": selected_date}
+        if not report_id:
+            week_start = selected_date - timedelta(days=selected_date.weekday())
+            day_plan = WeeklyDayPlan.objects.filter(
+                weekly_report__user=request.user,
+                weekly_report__week_start=week_start,
+                weekday=selected_date.weekday(),
+            ).first()
+            if day_plan:
+                initial.update(
+                    {
+                        "today_work": day_plan.planned_work,
+                        "expected_result": day_plan.expected_result,
+                        "blockers": day_plan.difficulty,
+                        "status": (
+                            day_plan.status
+                            if day_plan.status in DailyReport.Status.values
+                            else DailyReport.Status.NOT_DONE
+                        ),
+                    }
+                )
         form = DailyReportForm(
             instance=report,
-            initial=None if report_id else {"report_date": timezone.localdate()},
+            initial=initial,
         )
     return render(
         request,
@@ -335,7 +376,7 @@ def export_daily(request):
             "姓名",
             "账号",
             "部门",
-            "今日完成 / 实际成果",
+            "今天目标完成",
             "预期成果 / 交付物",
             "下一步工作计划",
             "困难与协助",

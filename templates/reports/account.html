@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}个人中心{% endblock %}
+{% block page_name %}个人中心{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div><p class="eyebrow">MY ACCOUNT</p><h1>个人中心</h1><p class="muted">查看账号信息，并定期更新登录密码。</p></div>
+</div>
+<div class="account-layout">
+    <section class="panel profile-card">
+        <div class="profile-avatar">{{ user.name|slice:":1" }}</div>
+        <h2>{{ user.name }}</h2>
+        <p class="muted">{% if user.is_superuser %}主管理员{% else %}团队成员{% endif %}</p>
+        <dl class="profile-list">
+            <div><dt>登录账号</dt><dd>{{ user.username }}</dd></div>
+            <div><dt>所属部门</dt><dd>{{ user.department|default:"未设置" }}</dd></div>
+            <div><dt>邮箱</dt><dd>{{ user.email|default:"未设置" }}</dd></div>
+            <div><dt>加入时间</dt><dd>{{ user.date_joined|date:"Y年m月d日" }}</dd></div>
+        </dl>
+    </section>
+    <section class="panel password-card">
+        <div class="panel-heading"><div><p class="eyebrow">SECURITY</p><h2>修改登录密码</h2></div></div>
+        <p class="muted password-tip">新密码不能与当前密码相同，也不能是常见密码或纯数字。修改后当前登录不会退出。</p>
+        <form method="post">
+            {% csrf_token %}
+            {% include 'reports/_form_fields.html' %}
+            <div class="form-actions"><button class="button button-primary" type="submit">确认修改密码</button></div>
+        </form>
+    </section>
+    <section class="panel bind-card">
+        <div class="panel-heading"><div><p class="eyebrow">EMAIL</p><h2>绑定或更换邮箱</h2></div></div>
+        <p class="muted password-tip">当前邮箱：{{ user.email|default:"尚未绑定" }}。验证后可用邮箱登录和找回密码，原登录账号不变。</p>
+        <form method="post" action="{% url 'bind_email' %}" id="email-auth-form" data-purpose="bind" data-code-url="{% url 'email_code' %}">
+            {% csrf_token %}
+            {% include 'registration/auth_fields.html' with form=email_form %}
+            <button class="button button-primary" type="submit">验证并绑定邮箱</button>
+        </form>
+    </section>
+</div>
+<script defer src="{% static 'reports/email-auth.js' %}"></script>
+{% endblock %}
+

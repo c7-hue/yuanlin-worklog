@@ -32,7 +32,7 @@
  function draw(){
   const pending=rows.filter(r=>r.status==='pending'),approved=rows.filter(r=>r.status==='approved'&&new Date(Date.parse(r.reviewed)+28800000).toISOString().slice(0,7)===today.slice(0,7));
   $('overview').hidden=false;
-  $('overview').innerHTML=[['clip','待审批申请',pending.length+' 笔','pending'],['history','待审批金额',money(pending.reduce((n,r)=>n+r.cents,0)),'pending'],['check','本月已批准',money(approved.reduce((n,r)=>n+r.cents,0)),'current']].map(([pic,label,n,act])=>control('<i>'+icon(pic)+'</i><span><small>'+label+'</small><strong>'+n+'</strong></span>',act,'budgetMetric')).join('');
+  $('overview').innerHTML=[['clip','待审批申请',pending.length+' 笔','pending'],['history','待审批金额',money(pending.reduce((n,r)=>n+r.cents,0)),'pending'],['check','本月已批准',money(approved.reduce((n,r)=>n+r.cents,0)),'current'],['calendar','待购清单',pending.length+' 项','pending']].map(([pic,label,n,act])=>control('<i>'+icon(pic)+'</i><span><small>'+label+'</small><strong>'+n+'</strong></span>',act,'budgetMetric')).join('');
   $('center').innerHTML='<div class="toolbar"><h2>'+(isBoss()?'团队采购申请':'申请记录')+'</h2><div class="actions">'+control('刷新','refresh')+(!isBoss()?control('＋ 新建申请','new','primary'):'')+'</div></div><div class="budgetTools"><div class="budgetTabs">'+Object.entries({all:'全部',...states}).map(([k,v])=>control(v+(k==='pending'?' '+pending.length:''),'tab:'+k,tab===k?'active':'')).join('')+'</div><input id="budgetFind" aria-label="搜索采购" type="search" placeholder="搜索物品、申请人或用途" value="'+esc(search)+'"></div><div id="orders"></div><p class="sheet-note">'+(month?'仅显示本月批准的申请。点击「全部」恢复列表。':'金额单位为人民币。本月已批准金额按审批日期统计，审批通过后仍需另行采购和付款。')+'</p>';
   $('budgetFind').oninput=e=>{search=e.target.value;list()};list()
  }
@@ -45,10 +45,11 @@
  }
  function form(r){
   const d=r?.detail||{};
-  const content='<p class="recordinfo">申请人　'+esc(applicant().name)+'　'+esc(applicant().dept)+'</p><div class="two"><label class="field">费用类别'+select('category','费用类别',groups.map(v=>[v,v]),d.category)+'</label><label class="field">预计采购日期<input type="date" name="due" min="'+today+'" required value="'+(d.due>=today?d.due:today)+'"></label></div><div class="itemsHead"><b>采购明细</b>'+control('＋ 添加物品','add','link')+'</div><div id="lines"></div><div class="total">申请总额 <strong id="sum"></strong></div><div class="two"><label class="field">采购用途<textarea name="purpose" required maxlength="1000" placeholder="用于哪个项目或任务？">'+esc(d.purpose)+'</textarea></label><label class="field">申请原因<textarea name="reason" required maxlength="1000" placeholder="为什么现在需要采购？">'+esc(d.reason)+'</textarea></label></div><label class="field">供应商或报价来源（选填）<input name="vendor" maxlength="200" placeholder="商家名称、报价说明或链接" value="'+esc(d.vendor)+'"></label>';
-  dialog('新建采购申请',content,btn('取消','close')+submitLabel('提交审批'),async v=>{
+  const earliest=add(today,-3);
+  const content='<p class="recordinfo">申请人　'+esc(applicant().name)+'　'+esc(applicant().dept)+'</p><div class="two"><label class="field">费用类别'+select('category','费用类别',groups.map(v=>[v,v]),d.category)+'</label><label class="field">预计采购日期<input type="date" name="due" min="'+earliest+'" required value="'+(d.due>=earliest?d.due:earliest)+'"></label></div><div class="itemsHead"><b>采购明细</b>'+control('＋ 添加物品','add','link')+'</div><div id="lines"></div><div class="total">申请总额 <strong id="sum"></strong></div><div class="two"><label class="field">采购用途<textarea name="purpose" required maxlength="1000" placeholder="用于哪个项目或任务？">'+esc(d.purpose)+'</textarea></label><label class="field">申请原因<textarea name="reason" required maxlength="1000" placeholder="为什么现在需要采购？">'+esc(d.reason)+'</textarea></label></div><label class="field">供应商或报价来源（选填）<input name="vendor" maxlength="200" placeholder="商家名称、报价说明或链接" value="'+esc(d.vendor)+'"></label>';
+  dialog(r?'修改采购申请':'新建采购申请',content,btn('取消','close')+submitLabel(r?'保存并重新提交':'提交审批'),async v=>{
    const items=readItems();if(!items.length||items.some(i=>!i.item||!Number.isInteger(i.qty)||i.qty<1||i.price<=0)||!v.purpose.trim()||!v.reason.trim())throw Error('请完整填写物品、数量、单价、用途和申请原因');
-   await request({...v,action:'submit',items});reset()
+   await request({...v,action:r?'update':'submit',id:r?.id,items});reset()
   },true);
   drawer.classList.add('purchaseDialog');(d.items||[{}]).forEach(line);$('lines').oninput=total
  }
@@ -66,7 +67,8 @@
   let html='<div class="budgetMeta">'+status(r.status)+' <span>'+esc(r.name)+' · '+esc(r.dept)+'</span> <span>'+dateTime(r.submitted)+' 提交</span></div><p>预计采购日期　'+esc(d.due)+'　 ·　'+esc(d.category)+'</p><div class="costs">'+d.items.map(i=>'<div><span>'+esc(i.item)+'<small>'+money(i.price)+' × '+i.qty+'</small></span><b>'+money(i.price*i.qty)+'</b></div>').join('')+'<div class="total">申请总额<strong>'+money(r.cents)+'</strong></div></div>'+[['采购用途',d.purpose],['申请原因',d.reason],['报价来源',d.vendor]].filter(x=>x[1]).map(([l,t])=>'<div class="detail"><strong>'+l+'</strong><p>'+esc(t)+'</p></div>').join('');
   if(can)html+='<label class="field">审批意见<textarea id="opinion" maxlength="1000" placeholder="退回或拒绝时，请填写具体原因"></textarea></label>';
   if(r.reviewed)html+='<div class="tip">审批人　'+esc(r.reviewerName)+'　'+dateTime(r.reviewed)+'<p>'+esc(r.note||'已批准')+'</p></div>';
-  dialog('采购申请详情',html,can?control('拒绝','rejected','red')+control('退回补充','returned')+control('批准预算','approved','primary'):btn('关闭','close')+(!isBoss()&&r.status==='returned'?control('修改后重新申请','revise','primary'):''),null);
+  const canEdit=r.status==='pending'||r.applicant===me.id||isBoss();
+  dialog('采购申请详情',html,(canEdit?control('编辑','edit:'+r.id,'outline'):'')+(can?control('拒绝','rejected','red')+control('退回补充','returned')+control('批准预算','approved','primary'):btn('关闭','close')),null);
   drawer.dataset.order=r.id
  }
  function decide(action,r){
@@ -89,6 +91,7 @@
   if(act==='new')return form();
   if(act==='add')return line();
   if(act==='show')return detail(rows.find(r=>r.id===k));
+  if(act==='edit')return form(rows.find(r=>r.id===k));
   if(act==='revise')return form(rows.find(r=>r.id===drawer.dataset.order));
   if(['approved','returned','rejected'].includes(act))return decide(act,rows.find(r=>r.id===drawer.dataset.order));
   reset();tab=k||act;if(act==='current'){tab='approved';month=today.slice(0,7)}draw()

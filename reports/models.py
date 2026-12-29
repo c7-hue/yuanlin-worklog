@@ -29,7 +29,7 @@ class DailyReport(models.Model):
         User, on_delete=models.CASCADE, related_name="daily_reports", verbose_name="成员"
     )
     report_date = models.DateField("日期", default=timezone.localdate)
-    today_work = models.TextField("今日完成 / 实际成果")
+    today_work = models.TextField("今天目标完成")
     expected_result = models.TextField("预期成果 / 交付物", blank=True)
     tomorrow_plan = models.TextField("下一步工作计划")
     blockers = models.TextField("是否遇到困难 / 需要协助", blank=True)
@@ -190,3 +190,28 @@ class PurchaseRequest(models.Model):
 
     def __str__(self):
         return f"采购申请 #{self.pk} · {self.applicant.name} · {self.cents / 100:.2f} 元"
+
+
+class EmailVerification(models.Model):
+    class Purpose(models.TextChoices):
+        REGISTER = "register", "注册"
+        RESET = "reset", "找回密码"
+        BIND = "bind", "绑定邮箱"
+
+    email = models.EmailField("邮箱")
+    purpose = models.CharField("用途", max_length=12, choices=Purpose.choices)
+    code_hash = models.CharField("验证码摘要", max_length=128)
+    created_at = models.DateTimeField("创建时间", auto_now_add=True)
+    expires_at = models.DateTimeField("过期时间")
+    used_at = models.DateTimeField("使用时间", null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField("错误尝试次数", default=0)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["email", "purpose", "created_at"], name="email_verify_lookup_idx"),
+        ]
+        verbose_name = "邮箱验证码"
+        verbose_name_plural = "邮箱验证码"
+
+    def __str__(self):
+        return f"{self.email} · {self.get_purpose_display()} · {self.created_at:%Y-%m-%d %H:%M}"

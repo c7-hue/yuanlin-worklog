@@ -46,7 +46,7 @@ class AssistantTests(TestCase):
     def test_chat_uses_backend_credentials_and_returns_reply(self, mocked_urlopen):
         mocked_urlopen.return_value = io.BytesIO(
             json.dumps(
-                {"choices": [{"message": {"content": "你好，我是小聆。"}}]}
+                {"choices": [{"message": {"content": "你好，我是远聆。"}}]}
             ).encode("utf-8")
         )
 
@@ -57,7 +57,7 @@ class AssistantTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["reply"], "你好，我是小聆。")
+        self.assertEqual(response.json()["reply"], "你好，我是远聆。")
         api_request = mocked_urlopen.call_args.args[0]
         self.assertEqual(
             api_request.full_url, "https://api.kimi.test/v1/chat/completions"
@@ -75,4 +75,3 @@ class AssistantTests(TestCase):
         )
         self.assertEqual(response.status_code, 502)
         self.assertIn("暂时无法连接", response.json()["message"])
-

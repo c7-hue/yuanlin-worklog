@@ -12,7 +12,7 @@
         {% for report in daily_reports %}
             <article class="history-item">
                 <div class="history-date"><strong>{{ report.report_date|date:"Y-m-d" }}</strong><small>{{ report.get_status_display }} · 更新于 {{ report.updated_at|date:"m-d H:i" }}</small></div>
-                <div class="history-content"><strong>今日完成 / 实际成果</strong><p>{{ report.today_work|linebreaksbr }}</p>{% if report.expected_result %}<strong>预期成果 / 交付物</strong><p>{{ report.expected_result|linebreaksbr }}</p>{% endif %}<strong>下一步工作计划</strong><p>{{ report.tomorrow_plan|linebreaksbr }}</p>{% if report.blockers %}<strong>困难与协助</strong><p>{{ report.blockers|linebreaksbr }}</p>{% endif %}</div>
+                <div class="history-content"><strong>今天目标完成</strong><p>{{ report.today_work|linebreaksbr }}</p>{% if report.expected_result %}<strong>预期成果 / 交付物</strong><p>{{ report.expected_result|linebreaksbr }}</p>{% endif %}<strong>下一步工作计划</strong><p>{{ report.tomorrow_plan|linebreaksbr }}</p>{% if report.blockers %}<strong>困难与协助</strong><p>{{ report.blockers|linebreaksbr }}</p>{% endif %}</div>
                 <div class="history-actions"><a class="button button-small button-secondary" href="{% url 'daily_edit' report.id %}">编辑</a><form method="post" action="{% url 'daily_delete' report.id %}" data-confirm="确定删除这份日报吗？删除后无法恢复。">{% csrf_token %}<button class="button button-small button-danger" type="submit">删除</button></form></div>
             </article>
         {% empty %}<div class="empty-state"><strong>暂无日报</strong><p>你的日报会保存在这里。</p></div>{% endfor %}

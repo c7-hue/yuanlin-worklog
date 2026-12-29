@@ -1,0 +1,13 @@
+{% for field in form %}
+    <div class="form-group {% if field.errors %}has-error{% endif %}">
+        {{ field.label_tag }}
+        {% if field.name == 'code' %}
+            <div class="auth-code-input">{{ field }}<button type="button" id="send-code">获取验证码</button></div>
+            <p id="code-status" class="field-help" aria-live="polite">验证码 10 分钟内有效，请同时检查垃圾邮件。</p>
+        {% else %}
+            {{ field }}
+        {% endif %}
+        {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+{% endfor %}
+

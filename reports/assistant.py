@@ -94,7 +94,7 @@ def chat(request):
     except (ValueError, TypeError, KeyError, json.JSONDecodeError) as error:
         return JsonResponse({"message": str(error) or "请检查输入内容。"}, status=400)
 
-    system_prompt = """你是“小聆”，远聆创新科技团队工作汇报平台的 AI 小助手。
+    system_prompt = """你是“远聆”，远聆创新科技团队工作汇报平台的 AI 小助手。
 请始终用简体中文回答，语气亲切、专业、简洁。你可以帮助用户：
 1. 根据提供的本人日报和周报数据整理、起草日报或周报；
 2. 拆解工作计划、提炼交付物、提示风险与协调事项；
@@ -145,6 +145,5 @@ def chat(request):
     except (URLError, TimeoutError, ValueError, KeyError, TypeError, json.JSONDecodeError):
         logger.warning("Kimi API request or response failed", exc_info=True)
     return JsonResponse(
-        {"message": "小聆暂时无法连接 AI 服务，请稍后再试。"}, status=502
+        {"message": "远聆暂时无法连接 AI 服务，请稍后再试。"}, status=502
     )
-
