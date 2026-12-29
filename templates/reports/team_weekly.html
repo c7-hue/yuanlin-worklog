@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}团队周报{% endblock %}
+{% block page_name %}团队周报{% endblock %}
+{% block content %}
+<div class="page-heading inline-heading">
+    <div><p class="eyebrow">TEAM WEEKLY</p><h1>团队周报</h1><p class="muted">汇总每周成果，同时回顾这一周日程中的关键进展。</p></div>
+    <a class="button button-secondary" href="{% url 'export_weekly' %}?week={{ selected_week|date:'Y-m-d' }}{% if selected_user_id %}&user={{ selected_user_id }}{% endif %}">导出 CSV ↓</a>
+</div>
+<section class="panel filter-panel">
+    <form method="get" class="filter-form">
+        <div class="form-group"><label for="week">选择任一天，自动定位所在周</label><input class="form-control" type="date" id="week" name="week" value="{{ selected_week|date:'Y-m-d' }}"></div>
+        <div class="form-group"><label for="user">团队成员</label><select class="form-control" id="user" name="user"><option value="">全体成员</option>{% for member in members %}<option value="{{ member.id }}" {% if selected_user_id == member.id %}selected{% endif %}>{{ member.name }}{% if member.department %} · {{ member.department }}{% endif %}</option>{% endfor %}</select></div>
+        <button class="button button-primary" type="submit">查询</button>
+    </form>
+</section>
+<div class="week-navigation">
+    <a class="button button-ghost" href="{% url 'team_weekly' %}?week={{ previous_week|date:'Y-m-d' }}{% if selected_user_id %}&user={{ selected_user_id }}{% endif %}">← 上一周</a>
+    <div><h2>{{ selected_week|date:"Y年m月d日" }} — {{ selected_week_end|date:"m月d日" }}</h2><p>{{ weekly_count }} 份周报 · {{ daily_count }} 份日报</p></div>
+    {% if not is_current_week %}<a class="button button-ghost" href="{% url 'team_weekly' %}?week={{ next_week|date:'Y-m-d' }}{% if selected_user_id %}&user={{ selected_user_id }}{% endif %}">下一周 →</a>{% else %}<a class="button button-ghost" href="{% url 'team_weekly' %}">本周</a>{% endif %}
+</div>
+<div class="weekly-team-list">
+    {% for row in rows %}
+        <article class="panel weekly-member-card">
+            <header class="report-author"><span class="avatar">{{ row.member.name|slice:":1" }}</span><div><h3>{{ row.member.name }}</h3><p>{{ row.member.department|default:"团队成员" }} · 本周 {{ row.dailies|length }} 份日报</p></div><span class="status {% if row.weekly %}done{% endif %}">{% if row.weekly %}{% if row.weekly.week_summary %}复盘已填写{% else %}计划已填写{% endif %}{% else %}周报未提交{% endif %}</span></header>
+            {% if row.weekly %}
+                <div class="weekly-summary-grid">
+                    <div class="report-section"><h4><span class="section-marker green"></span>本周最重要的工作成果</h4><p>{% if row.weekly.week_summary %}{{ row.weekly.week_summary|linebreaksbr }}{% else %}<span class="muted">周五复盘尚未填写</span>{% endif %}</p></div>
+                    <div class="report-section"><h4><span class="section-marker blue"></span>下周优先推进的工作</h4><p>{% if row.weekly.next_week_plan %}{{ row.weekly.next_week_plan|linebreaksbr }}{% else %}<span class="muted">尚未填写</span>{% endif %}</p></div>
+                </div>
+                {% if row.weekly.unfinished_work %}<div class="report-section"><h4><span class="section-marker orange"></span>未完成的工作及原因</h4><p>{{ row.weekly.unfinished_work|linebreaksbr }}</p></div>{% endif %}
+                {% if row.weekly.coordination_needed %}<div class="report-section"><h4><span class="section-marker blue"></span>本周需要协调的事项</h4><p>{{ row.weekly.coordination_needed|linebreaksbr }}</p></div>{% endif %}
+                {% if row.weekly.risks %}<div class="report-section blocker-section"><h4><span class="section-marker orange"></span>本周遇到的问题 / 风险</h4><p>{{ row.weekly.risks|linebreaksbr }}</p></div>{% endif %}
+                {% if row.weekly.support_needed %}<div class="report-section blocker-section"><h4><span class="section-marker orange"></span>需要团队或负责人协助的事项</h4><p>{{ row.weekly.support_needed|linebreaksbr }}</p></div>{% endif %}
+                {% include 'reports/_weekly_day_plans.html' with weekly=row.weekly %}
+                {% if row.member.id == user.id %}<a class="text-link" href="{% url 'weekly_edit' row.weekly.id %}">编辑我的周报 →</a>{% endif %}
+            {% else %}
+                <div class="empty-inline">本周总结尚未填写{% if row.member.id == user.id %}，<a href="{% url 'weekly_create' %}">现在去写周报 →</a>{% endif %}</div>
+            {% endif %}
+            {% if row.dailies %}
+                <details class="daily-details">
+                    <summary>查看本周 {{ row.dailies|length }} 份日报<span>展开 +</span></summary>
+                    <div class="daily-detail-list">
+                        {% for daily in row.dailies %}<div class="daily-detail-item"><time>{{ daily.report_date|date:"m月d日" }}<br>{{ daily.get_status_display }}</time><div><strong>实际成果</strong><p>{{ daily.today_work|linebreaksbr }}</p>{% if daily.expected_result %}<strong>预期成果 / 交付物</strong><p>{{ daily.expected_result|linebreaksbr }}</p>{% endif %}<strong>下一步</strong><p>{{ daily.tomorrow_plan|linebreaksbr }}</p>{% if daily.blockers %}<strong>困难与协助</strong><p>{{ daily.blockers|linebreaksbr }}</p>{% endif %}</div></div>{% endfor %}
+                    </div>
+                </details>
+            {% endif %}
+        </article>
+    {% empty %}<div class="panel empty-state large"><strong>没有可显示的成员</strong></div>{% endfor %}
+</div>
+{% endblock %}
+

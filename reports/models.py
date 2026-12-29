@@ -1,0 +1,151 @@
+from datetime import timedelta
+
+from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils import timezone
+
+
+class User(AbstractUser):
+    display_name = models.CharField("姓名", max_length=50, blank=True)
+    department = models.CharField("部门", max_length=50, blank=True)
+
+    @property
+    def name(self) -> str:
+        return self.display_name or self.first_name or self.username
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class DailyReport(models.Model):
+    class Status(models.TextChoices):
+        COMPLETED = "completed", "已完成"
+        PARTIAL = "partial", "部分完成"
+        NOT_DONE = "not_done", "未完成"
+        ADJUSTED = "adjusted", "调整计划"
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="daily_reports", verbose_name="成员"
+    )
+    report_date = models.DateField("日期", default=timezone.localdate)
+    today_work = models.TextField("今日完成 / 实际成果")
+    expected_result = models.TextField("预期成果 / 交付物", blank=True)
+    tomorrow_plan = models.TextField("下一步工作计划")
+    blockers = models.TextField("是否遇到困难 / 需要协助", blank=True)
+    status = models.CharField(
+        "完成状态", max_length=20, choices=Status.choices, default=Status.COMPLETED
+    )
+    created_at = models.DateTimeField("创建时间", auto_now_add=True)
+    updated_at = models.DateTimeField("更新时间", auto_now=True)
+
+    class Meta:
+        ordering = ["-report_date", "-updated_at"]
+        verbose_name = "日报"
+        verbose_name_plural = "日报"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "report_date"], name="unique_daily_report_per_user"
+            )
+        ]
+        indexes = [models.Index(fields=["report_date"], name="daily_report_date_idx")]
+
+    def clean(self):
+        if self.report_date and self.report_date > timezone.localdate():
+            raise ValidationError({"report_date": "不能提交未来日期的日报。"})
+
+    def __str__(self) -> str:
+        return f"{self.user.name} · {self.report_date:%Y-%m-%d}"
+
+
+class WeeklyReport(models.Model):
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="weekly_reports", verbose_name="成员"
+    )
+    week_start = models.DateField("周起始日（周一）")
+    week_summary = models.TextField("本周最重要的工作成果", blank=True)
+    unfinished_work = models.TextField("未完成的工作及原因", blank=True)
+    next_week_plan = models.TextField("下周优先推进的工作（1–3 项）", blank=True)
+    coordination_needed = models.TextField("本周需要协调的事项", blank=True)
+    risks = models.TextField("本周遇到的问题 / 风险", blank=True)
+    support_needed = models.TextField("需要团队或负责人协助的事项", blank=True)
+    created_at = models.DateTimeField("创建时间", auto_now_add=True)
+    updated_at = models.DateTimeField("更新时间", auto_now=True)
+
+    class Meta:
+        ordering = ["-week_start", "-updated_at"]
+        verbose_name = "周报"
+        verbose_name_plural = "周报"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "week_start"], name="unique_weekly_report_per_user"
+            )
+        ]
+        indexes = [models.Index(fields=["week_start"], name="weekly_report_week_idx")]
+
+    @property
+    def week_end(self):
+        return self.week_start + timedelta(days=4)
+
+    def clean(self):
+        if not self.week_start:
+            return
+        if self.week_start.weekday() != 0:
+            raise ValidationError({"week_start": "周起始日必须选择周一。"})
+        today = timezone.localdate()
+        current_week = today - timedelta(days=today.weekday())
+        if self.week_start > current_week:
+            raise ValidationError({"week_start": "不能提交未来周的周报。"})
+
+    def __str__(self) -> str:
+        return f"{self.user.name} · {self.week_start:%Y-%m-%d} 周"
+
+
+class WeeklyDayPlan(models.Model):
+    class Weekday(models.IntegerChoices):
+        MONDAY = 0, "周一"
+        TUESDAY = 1, "周二"
+        WEDNESDAY = 2, "周三"
+        THURSDAY = 3, "周四"
+        FRIDAY = 4, "周五"
+
+    class Status(models.TextChoices):
+        NOT_STARTED = "not_started", "未开始"
+        COMPLETED = "completed", "已完成"
+        PARTIAL = "partial", "部分完成"
+        NOT_DONE = "not_done", "未完成"
+        ADJUSTED = "adjusted", "调整计划"
+        UNMARKED = "unmarked", "未标记"
+
+    weekly_report = models.ForeignKey(
+        WeeklyReport,
+        on_delete=models.CASCADE,
+        related_name="day_plans",
+        verbose_name="所属周报",
+    )
+    weekday = models.IntegerField("日期", choices=Weekday.choices)
+    planned_work = models.TextField("当天计划完成的工作", blank=True)
+    expected_result = models.TextField("预期成果 / 交付物", blank=True)
+    actual_completion = models.TextField("实际完成情况", blank=True)
+    difficulty = models.TextField("是否遇到困难 / 备注", blank=True)
+    status = models.CharField(
+        "状态", max_length=20, choices=Status.choices, default=Status.NOT_STARTED
+    )
+
+    class Meta:
+        ordering = ["weekday"]
+        verbose_name = "每周每日计划"
+        verbose_name_plural = "每周每日计划"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["weekly_report", "weekday"], name="unique_weekly_day_plan"
+            )
+        ]
+
+    @property
+    def date(self):
+        return self.weekly_report.week_start + timedelta(days=self.weekday)
+
+    def __str__(self) -> str:
+        return f"{self.weekly_report} · {self.get_weekday_display()}"
+

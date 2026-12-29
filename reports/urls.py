@@ -1,0 +1,20 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("", views.dashboard, name="dashboard"),
+    path("my/", views.history, name="history"),
+    path("daily/new/", views.daily_edit, name="daily_create"),
+    path("daily/<int:report_id>/edit/", views.daily_edit, name="daily_edit"),
+    path("daily/<int:report_id>/delete/", views.daily_delete, name="daily_delete"),
+    path("weekly/new/", views.weekly_edit, name="weekly_create"),
+    path("weekly/<int:report_id>/edit/", views.weekly_edit, name="weekly_edit"),
+    path("weekly/<int:report_id>/delete/", views.weekly_delete, name="weekly_delete"),
+    path("team/daily/", views.team_daily, name="team_daily"),
+    path("team/weekly/", views.team_weekly, name="team_weekly"),
+    path("export/daily.csv", views.export_daily, name="export_daily"),
+    path("export/weekly.csv", views.export_weekly, name="export_weekly"),
+    path("health/", views.health, name="health"),
+]
+

@@ -1,0 +1,19 @@
+<details class="daily-details weekly-word-plans">
+    <summary>查看本周每日工作安排（{{ weekly.day_plans.all|length }} 天）<span>展开 +</span></summary>
+    <div class="word-day-list">
+        {% for day in weekly.day_plans.all %}
+            <div class="word-day-item">
+                <header><strong>{{ day.get_weekday_display }} · {{ day.date|date:"m月d日" }}</strong><span class="status {% if day.status == 'completed' %}done{% endif %}">{{ day.get_status_display }}</span></header>
+                <div class="word-day-grid">
+                    <div><strong>当天计划完成的工作</strong><p>{% if day.planned_work %}{{ day.planned_work|linebreaksbr }}{% else %}<span class="muted">未填写</span>{% endif %}</p></div>
+                    <div><strong>预期成果 / 交付物</strong><p>{% if day.expected_result %}{{ day.expected_result|linebreaksbr }}{% else %}<span class="muted">未填写</span>{% endif %}</p></div>
+                </div>
+                {% if day.actual_completion %}<div class="word-day-extra"><strong>实际完成情况</strong><p>{{ day.actual_completion|linebreaksbr }}</p></div>{% endif %}
+                {% if day.difficulty %}<div class="word-day-extra difficulty"><strong>困难 / 备注</strong><p>{{ day.difficulty|linebreaksbr }}</p></div>{% endif %}
+            </div>
+        {% empty %}
+            <div class="empty-state compact"><p>每日工作安排尚未填写。</p></div>
+        {% endfor %}
+    </div>
+</details>
+

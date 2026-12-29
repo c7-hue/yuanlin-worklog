@@ -1,0 +1,194 @@
+# 迹点 Worklog · 团队日报周报平台
+
+面向小团队的内部工作汇报系统。使用 Django + MySQL，电脑和手机浏览器均可使用，支持 Docker 一键部署。
+
+## 已实现功能
+
+- 账号登录、退出和访问权限控制
+- 日报：实际成果、预期交付物、完成状态、下一步计划、困难与协助
+- 周报：对齐公司 Word 模板，包含重要成果、未完成原因、协调事项、风险、协助事项和下周 1–3 项优先工作
+- 每人每天一份日报、每人每周一份周报，避免重复提交
+- 修改和删除自己的汇报，不能修改或删除他人的汇报
+- 团队日报按日期、成员筛选
+- 团队日报支持前一天、后一天和任意历史日期回看
+- 团队周报按周、成员筛选，支持历史周回看，并自动汇总当周日报
+- 团队提交情况统计
+- 日报、周报 CSV 导出（兼容 Excel 和中文）
+- 管理后台：成员账号、部门、密码和汇报数据管理
+- 所有在职成员均可查看彼此当前及历史汇报，只能编辑和删除自己的汇报
+- 响应式中文页面、健康检查、自动化测试
+
+## 技术栈
+
+- 后端：Python 3.13、Django 5.2 LTS
+- 数据库：MySQL 8.0（utf8mb4）
+- 页面：Django Templates、原生 CSS / JavaScript
+- 部署：Docker Compose、Gunicorn；可在前面增加 Nginx / HTTPS
+
+## 项目结构
+
+```text
+worklog/
+├── config/                 # Django 配置和主路由
+├── reports/                # 用户、日报、周报及业务逻辑
+│   ├── management/commands/# 初始管理员创建命令
+│   ├── migrations/         # 数据库迁移
+│   └── tests.py            # 自动化测试
+├── static/reports/         # 样式、脚本和图标
+├── templates/              # 中文页面
+├── compose.yaml            # Web + MySQL 部署编排
+├── Dockerfile
+└── .env.example            # 环境变量模板
+```
+
+## 方式一：Docker 部署（推荐服务器使用）
+
+### 1. 准备配置
+
+将整个 `worklog` 目录上传到服务器，进入目录后复制 `.env.example` 为 `.env`。
+
+Windows PowerShell：
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Linux：
+
+```sh
+cp .env.example .env
+```
+
+编辑 `.env`，至少设置：
+
+```dotenv
+DEBUG=False
+SECRET_KEY=至少50位的随机字符串
+ALLOWED_HOSTS=服务器IP,你的域名
+DB_PASSWORD=给worklog数据库账号设置强密码
+MYSQL_ROOT_PASSWORD=给MySQL的root设置另一个强密码
+DJANGO_SUPERUSER_USERNAME=admin
+DJANGO_SUPERUSER_PASSWORD=网站管理员的初始强密码
+DJANGO_SUPERUSER_DISPLAY_NAME=系统管理员
+```
+
+可用 Python 生成随机 `SECRET_KEY`：
+
+```sh
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
+
+### 2. 启动
+
+```sh
+docker compose up -d --build
+docker compose ps
+```
+
+首次启动会自动：
+
+1. 启动 MySQL 8.0，并创建 `worklog` 数据库和账号。
+2. 执行数据库迁移，创建所有数据表。
+3. 收集静态文件。
+4. 根据环境变量创建初始管理员（已存在则跳过，不重置密码）。
+
+访问 `http://服务器IP:8000`。管理后台地址为 `/admin/`。
+
+MySQL 数据保存在 Docker 的 `mysql_data` 数据卷中，重建 Web 容器不会丢失。数据库端口默认不暴露到服务器外部。
+
+如果由 Nginx 反向代理，可在服务器 `.env` 设置 `APP_BIND=127.0.0.1`，让应用端口只允许本机访问。
+
+### 3. 添加团队成员
+
+1. 使用管理员账号登录，点击右上角“管理后台”。
+2. 进入“用户” → “添加用户”。
+3. 设置登录账号和密码，再填写姓名、部门。
+4. 普通成员不要开启“工作人员状态”和“超级用户状态”。
+
+管理员也可以直接在后台添加或修改汇报数据。
+
+### 4. 更新与备份
+
+更新代码后：
+
+```sh
+docker compose up -d --build
+```
+
+备份数据库：
+
+```sh
+docker compose exec db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" worklog' > worklog-backup.sql
+```
+
+正式给公司外部网络访问时，建议配置域名、Nginx 和 HTTPS，并在 `.env` 设置：
+
+```dotenv
+CSRF_TRUSTED_ORIGINS=https://你的域名
+SECURE_COOKIES=True
+```
+
+## 方式二：连接电脑现有 MySQL 开发
+
+### 1. 创建数据库和独立账号
+
+使用本机 MySQL 管理员进入控制台：
+
+```powershell
+mysql -u root -p
+```
+
+将示例密码替换为自己的强密码后执行：
+
+```sql
+CREATE DATABASE worklog CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'worklog'@'localhost' IDENTIFIED BY '替换为强密码';
+GRANT ALL PRIVILEGES ON worklog.* TO 'worklog'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+### 2. 配置并启动
+
+```powershell
+Copy-Item .env.example .env
+```
+
+编辑 `.env`：填写同一个 `DB_PASSWORD`，本地开发保持 `DEBUG=True`，并设置：
+
+```dotenv
+DB_HOST=localhost
+```
+
+然后运行：
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py createsuperuser
+.\.venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
+```
+
+本机访问 `http://127.0.0.1:8000`，同一局域网内的同事可访问 `http://本机局域网IP:8000`（需放行 Windows 防火墙，并将局域网 IP 加入 `ALLOWED_HOSTS`）。
+
+## 运行测试
+
+测试可以使用临时 SQLite 数据库，不会影响 MySQL 中的真实数据：
+
+```powershell
+$env:DB_ENGINE = 'sqlite'
+.\.venv\Scripts\python.exe manage.py test
+Remove-Item Env:DB_ENGINE
+```
+
+Docker 环境可运行：
+
+```sh
+docker compose exec web python manage.py test
+```
+
+这会创建独立的测试数据库，不会清空正式数据库。
+
+## 后续可扩展
+
+当前版本优先保证简单、可靠、易部署。后续可以按需增加飞书/企业微信登录与提醒、附件、评论、周报自动草稿、PostgreSQL 支持等，不必提前引入 Redis 或复杂微服务。
+

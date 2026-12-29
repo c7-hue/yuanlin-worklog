@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}{% if report %}修改日报{% else %}写日报{% endif %}{% endblock %}
+{% block page_name %}写日报{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div><a class="back-link" href="{% url 'dashboard' %}">← 返回工作台</a><h1>{% if report %}修改日报{% else %}记录今天的工作{% endif %}</h1><p class="muted">具体记录进展，也让需要协助的问题及时被看见。</p></div>
+</div>
+<div class="form-layout">
+    <section class="panel form-panel">
+        <form method="post">
+            {% csrf_token %}
+            {% include 'reports/_form_fields.html' %}
+            <div class="form-actions"><a class="button button-secondary" href="{% url 'dashboard' %}">取消</a><button class="button button-primary" type="submit">保存日报 <span>→</span></button></div>
+        </form>
+    </section>
+    <aside class="form-aside">
+        <div class="tip-card"><span class="tip-number">01</span><h3>写清结果</h3><p>不只写“做了什么”，也写完成了什么、产出了什么。</p></div>
+        <div class="tip-card"><span class="tip-number">02</span><h3>突出关键进展</h3><p>建议分条记录，优先写最重要、与团队目标相关的事项。</p></div>
+        <div class="tip-card"><span class="tip-number">03</span><h3>及时提出阻塞</h3><p>明确需要谁提供什么支持，让问题更早被解决。</p></div>
+    </aside>
+</div>
+{% endblock %}
+

@@ -1,0 +1,77 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>{% block title %}工作台{% endblock %} · 迹点 Worklog</title>
+    <link rel="icon" href="{% static 'reports/favicon.svg' %}" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'reports/app.css' %}">
+    <script defer src="{% static 'reports/app.js' %}"></script>
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <a class="brand" href="{% url 'dashboard' %}" aria-label="迹点首页">
+            <span class="brand-mark">迹</span>
+            <span class="brand-name">迹点<small>TEAM WORKLOG</small></span>
+        </a>
+        <nav class="main-nav" aria-label="主导航">
+            <span class="nav-caption">工作空间</span>
+            <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">
+                <span class="nav-icon">⌂</span>工作台
+            </a>
+            <a class="nav-link {% if 'daily_create' == request.resolver_match.url_name or 'daily_edit' == request.resolver_match.url_name %}active{% endif %}" href="{% url 'daily_create' %}">
+                <span class="nav-icon">✓</span>写日报
+            </a>
+            <a class="nav-link {% if 'weekly_create' == request.resolver_match.url_name or 'weekly_edit' == request.resolver_match.url_name %}active{% endif %}" href="{% url 'weekly_create' %}">
+                <span class="nav-icon">↗</span>写周报
+            </a>
+            <span class="nav-caption">团队协作</span>
+            <a class="nav-link {% if request.resolver_match.url_name == 'team_daily' %}active{% endif %}" href="{% url 'team_daily' %}">
+                <span class="nav-icon">☷</span>团队日报
+            </a>
+            <a class="nav-link {% if request.resolver_match.url_name == 'team_weekly' %}active{% endif %}" href="{% url 'team_weekly' %}">
+                <span class="nav-icon">▦</span>团队周报
+            </a>
+            <a class="nav-link {% if request.resolver_match.url_name == 'history' %}active{% endif %}" href="{% url 'history' %}">
+                <span class="nav-icon">◷</span>我的汇报
+            </a>
+        </nav>
+        <div class="sidebar-note">
+            <span class="note-dot"></span>
+            让进展可见，让协作简单
+        </div>
+    </aside>
+    <div class="main-shell">
+        <header class="topbar">
+            <div>
+                <p class="topbar-kicker">{% now "Y年m月d日" %}</p>
+                <strong class="topbar-title">{% block page_name %}工作台{% endblock %}</strong>
+            </div>
+            <div class="user-actions">
+                {% if user.is_staff %}<a class="text-link admin-link" href="{% url 'admin:index' %}">管理后台</a>{% endif %}
+                <div class="user-chip">
+                    <span class="avatar">{{ user.name|slice:":1" }}</span>
+                    <span>{{ user.name }}<small>{{ user.department|default:"团队成员" }}</small></span>
+                </div>
+                <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button class="icon-button" type="submit" title="退出登录" aria-label="退出登录">退出</button>
+                </form>
+            </div>
+        </header>
+        <main class="content">
+            {% if messages %}
+                <div class="messages" aria-live="polite">
+                    {% for message in messages %}<div class="message {{ message.tags }}">{{ message }}<button type="button" aria-label="关闭">×</button></div>{% endfor %}
+                </div>
+            {% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+</body>
+</html>
+

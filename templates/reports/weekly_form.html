@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}{% if report %}修改周报{% else %}写周报{% endif %}{% endblock %}
+{% block page_name %}写周报{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div><a class="back-link" href="{% url 'dashboard' %}">← 返回工作台</a><h1>{% if report %}修改周报{% else %}沉淀这一周的收获{% endif %}</h1><p class="muted">{{ selected_week|date:"Y年m月d日" }} — {{ selected_week_end|date:"m月d日" }}</p></div>
+</div>
+<div class="form-layout weekly-form-layout">
+    <section class="panel form-panel">
+        <form method="post">
+            {% csrf_token %}
+            {% include 'reports/_form_fields.html' %}
+            <fieldset class="day-plan-editor">
+                <legend>本周每日工作安排</legend>
+                <p class="muted small">按 Word 模板填写周一至周五的计划、交付物和完成情况。每一天都可以单独修改。</p>
+                {{ day_formset.management_form }}
+                {% if day_formset.non_form_errors %}<div class="form-alert">{% for error in day_formset.non_form_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+                {% for day_form in day_formset %}
+                    <div class="day-plan-edit-card">
+                        {% for hidden in day_form.hidden_fields %}{{ hidden }}{% endfor %}
+                        <div class="day-plan-edit-header">
+                            <div class="form-group">{{ day_form.weekday.label_tag }}{{ day_form.weekday }}{% for error in day_form.weekday.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
+                            <div class="form-group">{{ day_form.status.label_tag }}{{ day_form.status }}{% for error in day_form.status.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
+                        </div>
+                        {% for field in day_form.visible_fields %}
+                            {% if field.name != 'weekday' and field.name != 'status' %}
+                                <div class="form-group day-field-{{ field.name }} {% if field.errors %}has-error{% endif %}">
+                                    {{ field.label_tag }}{{ field }}
+                                    {% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                {% endfor %}
+            </fieldset>
+            <div class="form-actions"><a class="button button-secondary" href="{% url 'dashboard' %}">取消</a><button class="button button-primary" type="submit">保存周报 <span>→</span></button></div>
+        </form>
+    </section>
+    <aside class="panel daily-reference">
+        <div class="panel-heading"><div><p class="eyebrow">REFERENCE</p><h2>本周日报</h2></div><span class="count-badge">{{ related_daily|length }} 份</span></div>
+        <p class="muted small">参考日报快速整理本周成果。修改上方周起始日后，保存时仍会按所选周归档。</p>
+        {% for daily in related_daily %}
+            <details class="reference-item" {% if forloop.first %}open{% endif %}>
+                <summary>{{ daily.report_date|date:"m月d日" }}<span>+</span></summary>
+                <div><strong>实际成果 · {{ daily.get_status_display }}</strong><p>{{ daily.today_work|linebreaksbr }}</p>{% if daily.expected_result %}<strong>预期成果 / 交付物</strong><p>{{ daily.expected_result|linebreaksbr }}</p>{% endif %}<strong>下一步计划</strong><p>{{ daily.tomorrow_plan|linebreaksbr }}</p></div>
+            </details>
+        {% empty %}
+            <div class="empty-state compact"><p>这一周还没有填写日报。</p></div>
+        {% endfor %}
+    </aside>
+</div>
+{% endblock %}
+
