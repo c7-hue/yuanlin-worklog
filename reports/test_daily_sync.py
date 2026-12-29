@@ -72,6 +72,125 @@ class DailySyncTests(TestCase):
         self.assertEqual(draft.payload[f"plan{weekday}"], "同步到公开周报和私人草稿")
         self.assertEqual(draft.payload["review2"], "私人未发布风险")
 
+    def test_daily_save_overrides_same_day_and_next_day_draft_values(self):
+        draft = WeeklyDraft.objects.create(
+            user=self.user,
+            week_start=self.week,
+            payload={
+                **published(self.report),
+                "goal0": "草稿里的旧交付物",
+                "plan1": "草稿里的旧次日计划",
+                "review2": "仍需保留的私人复盘",
+            },
+        )
+
+        DailyReport.objects.create(
+            user=self.user,
+            report_date=self.week,
+            planned_work="日报里的最新工作",
+            expected_result="日报里的最新交付物",
+            tomorrow_plan="日报里的最新次日计划",
+            difficulty="日报里的最新困难",
+            status="partial",
+        )
+
+        draft.refresh_from_db()
+        self.assertEqual(draft.payload["plan0"], "日报里的最新工作")
+        self.assertEqual(draft.payload["goal0"], "日报里的最新交付物")
+        self.assertEqual(draft.payload["issue0"], "日报里的最新困难")
+        self.assertEqual(draft.payload["state0"], "2")
+        self.assertEqual(draft.payload["plan1"], "日报里的最新次日计划")
+        self.assertEqual(draft.payload["review2"], "仍需保留的私人复盘")
+
+    def test_existing_and_new_daily_forms_read_the_same_draft(self):
+        daily = DailyReport.objects.create(
+            user=self.user,
+            report_date=self.week,
+            planned_work="日报里的旧工作",
+            expected_result="日报里的旧交付物",
+            tomorrow_plan="日报里的旧次日计划",
+        )
+        WeeklyDraft.objects.create(
+            user=self.user,
+            week_start=self.week,
+            payload={
+                **published(self.report),
+                "plan0": "周报草稿里的工作",
+                "goal0": "周报草稿里的交付物",
+                "issue0": "周报草稿里的困难",
+                "state0": "2",
+                "plan1": "周报草稿里的次日计划",
+            },
+        )
+
+        existing = self.client.get(reverse("daily_edit", args=[daily.pk]))
+        new = self.client.get(reverse("daily_create"), {"date": self.week})
+
+        for field in (
+            "planned_work",
+            "expected_result",
+            "tomorrow_plan",
+            "difficulty",
+            "status",
+        ):
+            self.assertEqual(
+                existing.context["form"].initial[field],
+                new.context["form"].initial[field],
+            )
+        self.assertEqual(
+            existing.context["form"].initial["expected_result"],
+            "周报草稿里的交付物",
+        )
+        self.assertEqual(
+            existing.context["form"].initial["tomorrow_plan"],
+            "周报草稿里的次日计划",
+        )
+
+    def test_clearing_daily_next_plan_updates_weekly_and_draft(self):
+        draft = WeeklyDraft.objects.create(
+            user=self.user,
+            week_start=self.week,
+            payload={**published(self.report), "review2": "保留私人复盘"},
+        )
+        daily = DailyReport.objects.create(
+            user=self.user,
+            report_date=self.week,
+            planned_work="今天的工作",
+            tomorrow_plan="暂时填写的次日计划",
+        )
+
+        daily.tomorrow_plan = ""
+        daily.save()
+
+        draft.refresh_from_db()
+        self.assertEqual(draft.payload["plan1"], "")
+        self.assertEqual(self.report.day_plans.get(weekday=1).planned_work, "")
+        self.assertEqual(draft.payload["review2"], "保留私人复盘")
+
+    def test_cross_day_plan_updates_neighbouring_daily_in_both_directions(self):
+        monday = DailyReport.objects.create(
+            user=self.user,
+            report_date=self.week,
+            planned_work="周一工作",
+            tomorrow_plan="周二的初始计划",
+        )
+        tuesday = DailyReport.objects.create(
+            user=self.user,
+            report_date=self.week + timedelta(days=1),
+            planned_work="周二工作",
+            tomorrow_plan="周三计划",
+        )
+
+        monday.tomorrow_plan = "从周一日报修改的周二计划"
+        monday.save()
+        tuesday.refresh_from_db()
+        self.assertEqual(tuesday.planned_work, "从周一日报修改的周二计划")
+
+        tuesday.planned_work = "从周二日报修改的当天计划"
+        tuesday.save()
+        monday.refresh_from_db()
+        self.assertEqual(monday.tomorrow_plan, "从周二日报修改的当天计划")
+
     def test_daily_only_week_is_visible_without_publishing_report(self):
         other = User.objects.create_user("daily-only")
         DailyReport.objects.create(

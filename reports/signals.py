@@ -20,9 +20,41 @@ def sync_guard():
         SYNCING.reset(token)
 
 
+def update_draft_values(draft, values):
+    """Apply fields explicitly edited in a daily report to its private draft."""
+    if not draft or not draft.pk:
+        return
+    payload = dict(draft.payload)
+    payload.update(values)
+    payload["planDone"] = any(payload.get(f"plan{i}") for i in range(5))
+    draft.payload = payload
+    draft.save()
+
+
+def sync_adjacent_daily_reports(instance):
+    """Keep the neighbouring daily records aligned with the same cross-day plan."""
+    next_date = instance.report_date + timedelta(days=1)
+    previous_date = instance.report_date - timedelta(days=1)
+    with sync_guard():
+        if next_date.weekday() <= 4:
+            next_daily = DailyReport.objects.filter(
+                user=instance.user, report_date=next_date
+            ).first()
+            if next_daily:
+                next_daily.planned_work = instance.tomorrow_plan
+                next_daily.save()
+
+        previous_daily = DailyReport.objects.filter(
+            user=instance.user, report_date=previous_date
+        ).first()
+        if previous_daily:
+            previous_daily.tomorrow_plan = instance.planned_work
+            previous_daily.save()
+
+
 def sync_next_day_plan(instance):
     next_date = instance.report_date + timedelta(days=1)
-    if next_date.weekday() > 4 or not instance.tomorrow_plan.strip():
+    if next_date.weekday() > 4:
         return
     next_week = next_date - timedelta(days=next_date.weekday())
     next_report = WeeklyReport.objects.filter(
@@ -42,6 +74,10 @@ def sync_next_day_plan(instance):
         next_report.save(update_fields=["updated_at"])
         if next_draft:
             merge_draft(next_draft, before, published(next_report))
+            update_draft_values(
+                next_draft,
+                {f"plan{next_date.weekday()}": instance.tomorrow_plan},
+            )
     elif next_draft:
         payload = dict(next_draft.payload)
         payload[f"plan{next_date.weekday()}"] = instance.tomorrow_plan
@@ -64,6 +100,7 @@ def sync_daily_to_weekly(sender, instance, raw=False, **kwargs):
         user=instance.user, week_start=week_start
     ).first()
 
+    sync_adjacent_daily_reports(instance)
     if not report:
         if draft:
             payload = dict(draft.payload)
@@ -95,6 +132,15 @@ def sync_daily_to_weekly(sender, instance, raw=False, **kwargs):
     report.save(update_fields=["updated_at"])
     if draft:
         merge_draft(draft, before, published(report))
+        update_draft_values(
+            draft,
+            {
+                f"plan{weekday}": instance.planned_work,
+                f"goal{weekday}": instance.expected_result,
+                f"issue{weekday}": instance.difficulty,
+                f"state{weekday}": str(STATUS.index(instance.status)),
+            },
+        )
     sync_next_day_plan(instance)
 
 
@@ -123,7 +169,7 @@ def sync_weekly_to_daily(sender, instance, raw=False, **kwargs):
         previous_daily = DailyReport.objects.filter(
             user=weekly.user, report_date=report_date - timedelta(days=1)
         ).first()
-        if previous_daily and instance.planned_work.strip():
+        if previous_daily:
             previous_daily.tomorrow_plan = instance.planned_work
             previous_daily.save()
 

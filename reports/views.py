@@ -143,57 +143,56 @@ def daily_edit(request, report_id=None):
         selected_date = report.report_date if report_id else parse_date(
             request.GET.get("date"), timezone.localdate()
         )
-        initial = None if report_id else {"report_date": selected_date}
-        if not report_id:
-            week_start = selected_date - timedelta(days=selected_date.weekday())
-            draft = WeeklyDraft.objects.filter(
-                user=request.user, week_start=week_start
-            ).first()
-            day_plan = WeeklyDayPlan.objects.filter(
-                weekly_report__user=request.user,
-                weekly_report__week_start=week_start,
-                weekday=selected_date.weekday(),
-            ).first()
-            if day_plan:
-                initial.update(
-                    {
-                        "planned_work": day_plan.planned_work,
-                        "expected_result": day_plan.expected_result,
-                        "difficulty": day_plan.difficulty,
-                        "status": (
-                            day_plan.status
-                            if day_plan.status in DailyReport.Status.values
-                            else DailyReport.Status.NOT_DONE
-                        ),
-                    }
-                )
-            if draft:
-                weekday = selected_date.weekday()
-                if f"plan{weekday}" in draft.payload:
-                    initial["planned_work"] = draft.payload.get(f"plan{weekday}", "")
-                if f"goal{weekday}" in draft.payload:
-                    initial["expected_result"] = draft.payload.get(f"goal{weekday}", "")
-                if f"issue{weekday}" in draft.payload:
-                    initial["difficulty"] = draft.payload.get(f"issue{weekday}", "")
-                if f"state{weekday}" in draft.payload:
-                    status = STATUS[int(draft.payload[f"state{weekday}"])]
-                    initial["status"] = (
-                        status
-                        if status in DailyReport.Status.values
+        initial = {"report_date": selected_date}
+        week_start = selected_date - timedelta(days=selected_date.weekday())
+        draft = WeeklyDraft.objects.filter(
+            user=request.user, week_start=week_start
+        ).first()
+        day_plan = WeeklyDayPlan.objects.filter(
+            weekly_report__user=request.user,
+            weekly_report__week_start=week_start,
+            weekday=selected_date.weekday(),
+        ).first()
+        if day_plan:
+            initial.update(
+                {
+                    "planned_work": day_plan.planned_work,
+                    "expected_result": day_plan.expected_result,
+                    "difficulty": day_plan.difficulty,
+                    "status": (
+                        day_plan.status
+                        if day_plan.status in DailyReport.Status.values
                         else DailyReport.Status.NOT_DONE
-                    )
-            next_date = selected_date + timedelta(days=1)
-            if next_date.weekday() <= 4:
-                next_week = next_date - timedelta(days=next_date.weekday())
-                next_day_plan = WeeklyDayPlan.objects.filter(
-                    weekly_report__user=request.user,
-                    weekly_report__week_start=next_week,
-                    weekday=next_date.weekday(),
-                ).first()
-                if next_day_plan:
-                    initial["tomorrow_plan"] = next_day_plan.planned_work
-            if draft and f"plan{next_date.weekday()}" in draft.payload:
-                initial["tomorrow_plan"] = draft.payload[f"plan{next_date.weekday()}"]
+                    ),
+                }
+            )
+        if draft:
+            weekday = selected_date.weekday()
+            if f"plan{weekday}" in draft.payload:
+                initial["planned_work"] = draft.payload.get(f"plan{weekday}", "")
+            if f"goal{weekday}" in draft.payload:
+                initial["expected_result"] = draft.payload.get(f"goal{weekday}", "")
+            if f"issue{weekday}" in draft.payload:
+                initial["difficulty"] = draft.payload.get(f"issue{weekday}", "")
+            if f"state{weekday}" in draft.payload:
+                status = STATUS[int(draft.payload[f"state{weekday}"])]
+                initial["status"] = (
+                    status
+                    if status in DailyReport.Status.values
+                    else DailyReport.Status.NOT_DONE
+                )
+        next_date = selected_date + timedelta(days=1)
+        if next_date.weekday() <= 4:
+            next_week = next_date - timedelta(days=next_date.weekday())
+            next_day_plan = WeeklyDayPlan.objects.filter(
+                weekly_report__user=request.user,
+                weekly_report__week_start=next_week,
+                weekday=next_date.weekday(),
+            ).first()
+            if next_day_plan:
+                initial["tomorrow_plan"] = next_day_plan.planned_work
+        if draft and f"plan{next_date.weekday()}" in draft.payload:
+            initial["tomorrow_plan"] = draft.payload[f"plan{next_date.weekday()}"]
         form = DailyReportForm(
             instance=report,
             initial=initial,
