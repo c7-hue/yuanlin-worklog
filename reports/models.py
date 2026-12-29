@@ -67,6 +67,8 @@ class WeeklyReport(models.Model):
     unfinished_work = models.TextField("未完成的工作及原因", blank=True)
     next_week_plan = models.TextField("下周优先推进的工作（1–3 项）", blank=True)
     coordination_needed = models.TextField("本周需要协调的事项", blank=True)
+    plan_help = models.TextField("计划协助人、事项与时限", blank=True)
+    review_date = models.DateField("复盘日期", blank=True, null=True)
     risks = models.TextField("本周遇到的问题 / 风险", blank=True)
     support_needed = models.TextField("需要团队或负责人协助的事项", blank=True)
     created_at = models.DateTimeField("创建时间", auto_now_add=True)
@@ -149,3 +151,16 @@ class WeeklyDayPlan(models.Model):
     def __str__(self) -> str:
         return f"{self.weekly_report} · {self.get_weekday_display()}"
 
+
+
+class WeeklyDraft(models.Model):
+    """Private working copy. Team reports only read the published tables."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="weekly_drafts")
+    week_start = models.DateField()
+    payload = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "week_start"], name="one_draft_per_week")
+        ]

@@ -1,0 +1,139 @@
+"""An employee's private weekly workspace and explicit, section-by-section submission."""
+import json
+from datetime import date, timedelta
+
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.http import JsonResponse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods
+
+from .models import User, WeeklyDayPlan, WeeklyDraft, WeeklyReport
+
+
+class WorkspaceError(ValueError):
+    pass
+
+
+STATUS = ["unmarked", "completed", "partial", "not_done", "adjusted"]
+PLAN = {"coord": "coordination_needed", "help": "plan_help"}
+REVIEW = dict(enumerate(("week_summary", "unfinished_work", "risks", "support_needed",
+                         "next_week_plan")))
+REVIEW = {f"review{i}": value for i, value in REVIEW.items()}
+DAY = {"plan": "planned_work", "goal": "expected_result", "issue": "difficulty",
+       "actual": "actual_completion"}
+TEXT = set(PLAN) | set(REVIEW) | {f"{key}{i}" for key in DAY for i in range(5)}
+
+
+def published(report):
+    data = {key: getattr(report, field) for key, field in (PLAN | REVIEW).items()}
+    data["date"] = (report.review_date or report.week_end).isoformat()
+    data["reviewDone"] = bool(report.review_date or any(data[key] for key in REVIEW))
+    data["planDone"] = False
+    for day in report.day_plans.all():
+        for key, field in DAY.items():
+            data[f"{key}{day.weekday}"] = getattr(day, field)
+        data["planDone"] |= bool(day.planned_work)
+        data[f"state{day.weekday}"] = str(STATUS.index(day.status) if day.status in STATUS else 0)
+    return data
+
+
+def version(report, draft):
+    return "|".join(obj.updated_at.isoformat() if obj else "" for obj in (report, draft))
+
+
+def clean(raw, monday, action):
+    if not isinstance(raw, dict) or action not in ("draft", "plan", "review"):
+        raise WorkspaceError("请求格式错误")
+    data = {}
+    for key in TEXT:
+        val = raw.get(key, "")
+        if not isinstance(val, str) or len(val) > 5000 or "\0" in val:
+            raise WorkspaceError("每项最多填写 5000 字")
+        data[key] = val
+    for i in range(5):
+        key = f"state{i}"
+        if raw.get(key, "0") not in ("0", "1", "2", "3", "4"):
+            raise WorkspaceError("无效的完成状态")
+        data[key] = raw.get(key, "0")
+    data["date"] = date.fromisoformat(raw.get("date") or (monday + timedelta(days=4)).isoformat()).isoformat()
+    today = timezone.localdate()
+    if action == "review" and monday > today:
+        raise WorkspaceError("未来工作周可保存草稿，暂不能提交复盘")
+    if action != "draft" and not any(data[f"{action}{i}"].strip() for i in range(5)):
+        raise WorkspaceError("请先填写工作内容")
+    return data
+
+
+def submit(report, data, action):
+    fields = PLAN if action == "plan" else REVIEW
+    for key, field in fields.items():
+        setattr(report, field, data[key])
+    if action == "review":
+        report.review_date = date.fromisoformat(data["date"])
+    report.save()
+    existing = {row.weekday: row for row in report.day_plans.all()}
+    for i in range(5):
+        row = existing.get(i) or WeeklyDayPlan(weekly_report=report, weekday=i)
+        for key, field in DAY.items():
+            if (key == "actual") == (action == "review"):
+                setattr(row, field, data[f"{key}{i}"])
+        index = int(data[f"state{i}"])
+        if index or row.status != "not_started":
+            row.status = STATUS[index]
+        row.save()
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
+def workspace(request):
+    user = request.user
+    if request.method == "GET":
+        reports = {r.week_start: r for r in user.weekly_reports.prefetch_related("day_plans")}
+        drafts = {d.week_start: d for d in user.weekly_drafts.all()}
+        records, versions = {}, {}
+        for week in reports.keys() | drafts.keys():
+            r, d = reports.get(week), drafts.get(week)
+            key = week.isoformat()
+            values = d.payload if d else published(r)
+            records[key] = {**values, "name": user.name}
+            versions[key] = version(r, d)
+        daily = {str(item.report_date): {
+            "work": item.today_work, "goal": item.expected_result, "next": item.tomorrow_plan,
+            "status": item.get_status_display()
+        } for item in user.daily_reports.all()}
+        return JsonResponse({"name": user.name, "records": records,
+                             "versions": versions, "daily": daily})
+
+    try:
+        body = json.loads(request.body)
+        week = date.fromisoformat(body["week"])
+        if week.weekday() or not 1900 <= week.year <= 9998:
+            raise WorkspaceError("请选择工作周的周一")
+        action = body["action"]
+        data = clean(body["data"], week, action)
+    except WorkspaceError as err:
+        return JsonResponse({"message": str(err)}, status=400)
+    except (KeyError, TypeError, OverflowError, ValueError):
+        return JsonResponse({"message": "请检查日期和表格内容"}, status=400)
+
+    with transaction.atomic():
+        User.objects.select_for_update().get(pk=user.pk)
+        report = WeeklyReport.objects.select_for_update().filter(user=user, week_start=week).first()
+        draft = WeeklyDraft.objects.select_for_update().filter(user=user, week_start=week).first()
+        if body.get("version", "|") != version(report, draft):
+            return JsonResponse({"message": "另一窗口已更新，请导出当前内容后刷新。"}, status=409)
+        if action != "draft":
+            report = report or WeeklyReport(user=user, week_start=week)
+            submit(report, data, action)
+        old = published(report) if report else {}
+        for part, keys in (("plan", list(PLAN) + [f"{key}{i}" for key in ("plan", "goal", "issue") for i in range(5)]),
+                           ("review", list(REVIEW) + ["date"] + [f"actual{i}" for i in range(5)] + [f"state{i}" for i in range(5)])):
+            data[part + "Done"] = bool(old.get(part + "Done") and all(data[k] == old[k] for k in keys))
+        draft, _ = WeeklyDraft.objects.update_or_create(
+            user=user, week_start=week, defaults={"payload": data}
+        )
+    return JsonResponse({"version": version(report, draft), "planDone": data["planDone"],
+                         "reviewDone": data["reviewDone"]})

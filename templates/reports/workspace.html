@@ -1,0 +1,46 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>每周工作计划 · 远聆创新科技</title>
+<link rel="icon" href="{% static 'weekly/logo.svg' %}">
+<link rel="stylesheet" href="{% static 'weekly/style.css' %}">
+<script defer src="{% static 'weekly/word-template.js' %}"></script>
+<script defer src="{% static 'weekly/export.js' %}"></script>
+<script defer src="{% static 'weekly/adapter.js' %}"></script>
+<script defer src="{% static 'weekly/app.js' %}"></script>
+</head>
+<body data-endpoint="{% url 'weekly_workspace' %}" data-start="{{ selected_week|date:'Y-m-d' }}">
+<div hidden>{% csrf_token %}</div>
+<header><div class="wrap nav">
+<div class="brand"><img alt="" width="41" height="41" src="{% static 'weekly/logo.svg' %}"><div>远聆创新科技<small>LISENVA</small></div></div>
+<nav><button id="home" class="active"><i data-icon="calendar"></i>我的计划</button><button id="archives"><i data-icon="history"></i>历史记录</button><a href="{% url 'team_weekly' %}" id="team">团队周报</a><a href="{% url 'center' %}">工作台</a></nav>
+<div class="account"><button id="guide" title="填写说明" aria-label="填写说明"><i data-icon="help"></i></button><span class="divider"></span><button id="identity"><span class="avatar"><i data-icon="person"></i></span><span id="name">填写姓名</span><i data-icon="pen"></i></button></div>
+</div></header>
+<div class="scenery" aria-hidden="true"></div>
+<main class="wrap">
+<section class="intro">
+<div><h1 id="title">每周工作计划</h1><span id="badge">草稿</span></div>
+<div id="weekbar">
+<button aria-label="上一周" id="prev"><i data-icon="left"></i></button>
+<button id="range" aria-label="选择工作周"><i data-icon="calendar"></i><span id="rangeText"></span><i data-icon="down"></i></button>
+<button aria-label="下一周" id="next"><i data-icon="right"></i></button>
+<button id="now">本周</button>
+</div>
+</section>
+<section class="paper" id="paper">
+<div class="toolbar">
+<div class="switch"><button id="plan" class="active"><i data-icon="clip"></i>周一计划</button><button id="review"><i data-icon="book"></i>周五复盘</button></div>
+<div class="actions"><span id="saved" aria-live="polite"></span><button class="outline" id="export"><i data-icon="download"></i>导出 Word</button><button class="primary" id="submit"><i data-icon="send"></i><span>提交计划</span></button></div>
+</div>
+<div id="area"></div>
+<noscript>此页面需要 JavaScript。<a href="?classic=1">使用基础周报表单</a></noscript>
+</section>
+<section class="paper" id="history" hidden></section>
+<footer>每周有计划<span>·</span>每天有安排<span>·</span>周五有复盘</footer>
+</main>
+<dialog id="modal"></dialog>
+<div id="toast" role="status"></div>
+</body></html>

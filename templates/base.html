@@ -19,6 +19,7 @@
         </a>
         <nav class="main-nav" aria-label="主导航">
             <span class="nav-caption">工作空间</span>
+            <a class="nav-link" href="{% url 'center' %}"><span class="nav-icon">▤</span>汇报管理</a>
             <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">
                 <span class="nav-icon">⌂</span>工作台
             </a>
@@ -26,7 +27,7 @@
                 <span class="nav-icon">✓</span>写日报
             </a>
             <a class="nav-link {% if 'weekly_create' == request.resolver_match.url_name or 'weekly_edit' == request.resolver_match.url_name %}active{% endif %}" href="{% url 'weekly_create' %}">
-                <span class="nav-icon">↗</span>写周报
+                <span class="nav-icon">↗</span>每周工作计划
             </a>
             <span class="nav-caption">团队协作</span>
             <a class="nav-link {% if request.resolver_match.url_name == 'team_daily' %}active{% endif %}" href="{% url 'team_daily' %}">
