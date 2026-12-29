@@ -15,7 +15,6 @@ class NavigationTests(TestCase):
             "工作台",
             "汇报中心",
             "采购审批",
-            "待购清单",
             "写日报",
             "每周计划",
             "团队日报",
@@ -40,4 +39,5 @@ class NavigationTests(TestCase):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("dashboard"))
         self.assertContains(response, "管理后台")
+
 

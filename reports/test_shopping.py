@@ -73,3 +73,9 @@ class ShoppingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["form"].errors)
 
+    def test_summary_returns_pending_count(self):
+        self.create_item()
+        response = self.client.get(reverse("shopping_summary"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["pending_count"], 1)
+

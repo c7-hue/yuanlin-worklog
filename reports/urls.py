@@ -18,6 +18,7 @@ urlpatterns = [
     path("invitations/<int:invitation_id>/revoke/", invitations.revoke, name="invitation_revoke"),
     path("accounts/invite/", invitations.invitation_login, name="invitation_login"),
     path("shopping/", shopping.index, name="shopping_list"),
+    path("shopping/summary/", shopping.summary, name="shopping_summary"),
     path("shopping/new/", shopping.edit, name="shopping_create"),
     path("shopping/<int:item_id>/edit/", shopping.edit, name="shopping_edit"),
     path("shopping/<int:item_id>/toggle/", shopping.toggle, name="shopping_toggle"),
