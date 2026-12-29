@@ -90,6 +90,14 @@ class ReportViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "欢迎回来")
 
+    def test_login_keeps_original_dashboard_redirect(self):
+        self.client.logout()
+        response = self.client.post(
+            reverse("login"),
+            {"username": self.user.username, "password": "a-secure-test-password"},
+        )
+        self.assertRedirects(response, reverse("dashboard"))
+
     def test_history_and_edit_pages_render(self):
         daily = DailyReport.objects.create(
             user=self.user,
