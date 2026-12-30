@@ -52,9 +52,9 @@ def validated_detail(data):
     try:
         due = date.fromisoformat(field(data, "due", 10))
     except ValueError:
-        raise ValueError("请选择有效的采购日期。") from None
+        raise ValueError("请选择有效的采购时间。") from None
     if due < timezone.localdate() - timedelta(days=3):
-        raise ValueError("采购日期只能选择今天及前三天以内的日期。")
+        raise ValueError("采购时间不能早于三天前。")
     detail = {
         "items": items, "category": field(data, "category", 30),
         "purpose": field(data, "purpose", 1000), "reason": field(data, "reason", 1000),

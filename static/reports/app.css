@@ -108,18 +108,18 @@ h3 { line-height: 1.45; }
 .writing-card h3 { margin: 17px 0 8px; color: var(--navy); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .writing-card p { min-height: 44px; margin-bottom: 15px; color: #607786; font-size: .82rem; }
 .clamp { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.report-list { margin: 0; }
-.report-list-item { display: flex; align-items: center; gap: 16px; padding: 16px 27px; border-top: 1px solid var(--line); }
+.recent-panel { --report-inset: 27px; }
+.recent-panel .panel-heading { padding: 24px var(--report-inset) 0; }
+.report-list-item { display: flex; align-items: flex-start; gap: 16px; padding: 18px var(--report-inset); border-top: 1px solid var(--line); }
+.report-list-item:last-child { border-radius: 0 0 var(--radius) var(--radius); }
 .report-list-item:hover { background: #f4faf9; }
 .date-tile { display: flex; flex: 0 0 45px; flex-direction: column; align-items: center; padding: 6px; color: #087970; background: #e5f6f3; border-radius: 7px; line-height: 1.25; }
 .date-tile strong { font-size: 1.05rem; }
-.date-tile small { font-size: .68rem; }
+.date-tile small { font-size: .68rem; white-space: nowrap; }
 .report-list-copy { min-width: 0; flex: 1; }
 .report-list-copy strong { font-size: .85rem; }
-.report-list-copy p { margin-top: 3px; color: var(--muted); font-size: .8rem; }
-.report-list-item { align-items: flex-start; padding: 18px 20px; }
-.report-list-copy .clamp { display: block; overflow: visible; -webkit-box-orient: initial; -webkit-line-clamp: unset; white-space: normal; overflow-wrap: anywhere; }
-.row-arrow { color: var(--teal); }
+.report-list-copy p { margin-top: 3px; color: var(--muted); font-size: .8rem; white-space: pre-line; overflow-wrap: anywhere; }
+.row-arrow { flex: none; color: var(--teal); }
 .activity-panel { padding: 24px 20px 20px; }
 .activity-list { margin-bottom: 18px; }
 .activity-item { display: flex; gap: 11px; padding: 14px 0; border-bottom: 1px solid var(--line); }
@@ -357,7 +357,10 @@ input, textarea, select { max-width: 100%; }
     .stat-card.accent { border-top: 1px solid var(--line); border-left: 3px solid #0b9288; }
     .writing-cards { grid-template-columns: 1fr; }
     .writing-panel, .history-section, .form-panel, .weekly-member-card { padding: 20px; }
-    .report-list, .history-list { margin: 0; }
+    .recent-panel { --report-inset: 20px; }
+    .recent-panel .panel-heading { padding-top: 20px; }
+    .report-list-item { gap: 10px; padding-block: 16px; }
+    .history-list { margin: 0; }
     .activity-list { grid-template-columns: 1fr; }
     .form-aside { grid-template-columns: 1fr; }
     .filter-form { align-items: stretch; flex-direction: column; }

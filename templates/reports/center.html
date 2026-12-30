@@ -4,14 +4,14 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>团队工作台 · 远聆创新科技</title>
-<link rel="icon" href="{% static 'reports/company-logo.png' %}"><link rel="stylesheet" href="{% static 'weekly/style.css' %}"><link rel="stylesheet" href="{% static 'weekly/center.css' %}"><link rel="stylesheet" href="{% static 'weekly/navigation.css' %}?v=20261229-2">
+<link rel="icon" href="{% static 'reports/company-logo.png' %}"><link rel="stylesheet" href="{% static 'weekly/style.css' %}"><link rel="stylesheet" href="{% static 'weekly/center.css' %}?v=20261230-2"><link rel="stylesheet" href="{% static 'weekly/navigation.css' %}?v=20261229-2">
 <link rel="stylesheet" href="{% static 'reports/assistant.css' %}">
-<script defer src="{% static 'weekly/word-template.js' %}"></script><script defer src="{% static 'weekly/export.js' %}"></script><script defer src="{% static 'weekly/center.js' %}"></script>
+<script defer src="{% static 'weekly/word-template.js' %}"></script><script defer src="{% static 'weekly/export.js' %}"></script><script defer src="{% static 'weekly/center.js' %}?v=20261230-2"></script>
 <script defer src="{% static 'reports/assistant.js' %}?v=20261229-2"></script>
-<link rel="stylesheet" href="{% static 'weekly/budget.css' %}">
-<script defer src="{% static 'weekly/budget.js' %}"></script>
+<link rel="stylesheet" href="{% static 'weekly/budget.css' %}?v=20261230-2">
+<script defer src="{% static 'weekly/budget.js' %}?v=20261230-2"></script>
 </head>
-<body data-budget-url="{% url 'purchase_api' %}" data-center="{% url 'center_api' %}"><div hidden>{% csrf_token %}</div>
+<body data-budget-url="{% url 'purchase_api' %}" data-center="{% url 'center_api' %}" data-shopping-url="{% url 'shopping_list' %}" data-shopping-summary="{% url 'shopping_summary' %}"><div hidden>{% csrf_token %}</div>
 <header><div class="wrap nav">
 <div class="brand"><img width="41" height="41" alt="" src="{% static 'reports/company-logo.png' %}"><div>远聆创新科技<small>LISENVA</small></div></div>
 <nav class="company-nav"><a href="{% url 'dashboard' %}">工作台</a><button data-page="hub" class="active"><i data-icon="team"></i>汇报中心</button><button data-page="budget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M20 7V3L4 5Q2 5 2 8v11q0 2 2 2h17V7H3M22 11h-6a3 3 0 0 0 0 6h6zM16 14h1"/></svg>采购审批</button><a href="{% url 'daily_create' %}">写日报</a><a href="{% url 'weekly_create' %}">每周计划</a><a href="{% url 'team_daily' %}">团队日报</a><a href="{% url 'team_weekly' %}">团队周报</a><button data-page="history"><i data-icon="history"></i>历史记录</button><a href="{% url 'account' %}">个人中心</a>{% if user.is_superuser %}<a href="{% url 'invitations' %}">邀请管理</a>{% endif %}<button data-page="members" hidden><i data-icon="person"></i>成员管理</button></nav>

@@ -3,7 +3,9 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from .forms import ShoppingItemForm
@@ -11,10 +13,26 @@ from .models import ShoppingItem
 
 
 @login_required
+@never_cache
 def summary(request):
-    return JsonResponse({
-        "pending_count": ShoppingItem.objects.filter(status=ShoppingItem.Status.PENDING).count()
-    })
+    pending = ShoppingItem.objects.filter(status=ShoppingItem.Status.PENDING)
+    if request.GET.get("include") != "items":
+        return JsonResponse({"pending_count": pending.count()})
+
+    items = [
+        {
+            "name": item.name,
+            "specification": item.specification,
+            "category": item.category,
+            "quantity": item.quantity,
+            "creator": item.created_by.name,
+            "subtotal": item.subtotal_cents,
+            "expected_date": item.expected_date,
+            "edit_url": reverse("shopping_edit", args=[item.pk]),
+        }
+        for item in pending.select_related("created_by")
+    ]
+    return JsonResponse({"pending_count": len(items), "items": items})
 
 
 @login_required

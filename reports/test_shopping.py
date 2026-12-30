@@ -77,5 +77,23 @@ class ShoppingTests(TestCase):
         self.create_item()
         response = self.client.get(reverse("shopping_summary"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["pending_count"], 1)
+        self.assertEqual(response.json(), {"pending_count": 1})
+
+    def test_budget_tab_only_lists_items_still_to_buy(self):
+        item = self.create_item()
+        ShoppingItem.objects.create(
+            name="已买物品", created_by=self.bob, status=ShoppingItem.Status.BOUGHT
+        )
+        url = reverse("shopping_summary") + "?include=items"
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(self.bob)
+        data = self.client.get(url).json()
+        self.assertEqual(data["pending_count"], 1)
+        self.assertEqual([row["name"] for row in data["items"]], [item.name])
+        self.assertEqual(data["items"][0]["subtotal"], 3750)
+        self.assertEqual(data["items"][0]["creator"], self.alice.name)
+        self.assertEqual(data["items"][0]["edit_url"], reverse("shopping_edit", args=[item.pk]))
+        self.client.post(reverse("shopping_toggle", args=[item.pk]))
+        self.assertEqual(self.client.get(url).json(), {"pending_count": 0, "items": []})
 
