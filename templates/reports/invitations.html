@@ -22,7 +22,9 @@
                     <div class="shopping-name"><strong>{{ invitation.code }}</strong><small>{{ invitation.note|default:"无备注" }}</small></div>
                     <span>{{ invitation.email|default:"通用注册" }}</span>
                     <span>{{ invitation.expires_at|date:"Y-m-d H:i"|default:"长期" }}</span>
-                    <span class="status {% if invitation.is_active and not invitation.used_at %}done{% endif %}">{% if invitation.used_at %}已使用{% elif not invitation.is_active %}已撤销{% elif invitation.expires_at and invitation.expires_at|date:"c" < "2026-01-01" %}已过期{% else %}有效{% endif %}</span>
+                    {% with valid=invitation.is_valid %}
+                    <span class="status {% if valid %}done{% endif %}">{% if invitation.used_at %}已使用{% elif not invitation.is_active %}已撤销{% elif valid %}有效{% else %}已过期{% endif %}</span>
+                    {% endwith %}
                     <div class="shopping-actions"><button class="text-button" type="button" data-copy="{{ invitation.code }}">复制</button>{% if invitation.is_active and not invitation.used_at %}<form method="post" action="{% url 'invitation_revoke' invitation.id %}">{% csrf_token %}<button class="text-button danger" type="submit">撤销</button></form>{% endif %}</div>
                 </div>
             {% empty %}

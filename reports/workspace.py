@@ -51,6 +51,15 @@ def version(report, draft):
     return "|".join(obj.updated_at.isoformat() if obj else "" for obj in (report, draft))
 
 
+def set_submission_flags(data, current):
+    """Only a published section with matching fields counts as submitted."""
+    for part, keys in (("plan", PLAN_SECTION), ("review", REVIEW_SECTION)):
+        data[part + "Done"] = bool(
+            current.get(part + "Done")
+            and all(data.get(key, "") == current.get(key, "") for key in keys)
+        )
+
+
 def merge_draft(draft, before, current):
     """Refresh published values without overwriting private draft changes."""
     if not draft:
@@ -64,11 +73,7 @@ def merge_draft(draft, before, current):
         draft.delete()
         return
 
-    for part, keys in (("plan", PLAN_SECTION), ("review", REVIEW_SECTION)):
-        payload[part + "Done"] = bool(
-            current.get(part + "Done")
-            and all(payload.get(key, "") == current.get(key, "") for key in keys)
-        )
+    set_submission_flags(payload, current)
     draft.payload = payload
     draft.save()
 
@@ -184,7 +189,8 @@ def workspace(request):
         for week in reports.keys() | drafts.keys() | daily_by_week.keys() | next_plan_by_week.keys():
             r, d = reports.get(week), drafts.get(week)
             key = week.isoformat()
-            values = published(r) if r else {}
+            current = published(r) if r else {}
+            values = current.copy()
             if d:
                 values = {**values, **d.payload}
             else:
@@ -199,8 +205,7 @@ def workspace(request):
                 for weekday, plan in next_plan_by_week.get(week, []):
                     values[f"plan{weekday}"] = plan
             values.setdefault("date", (week + timedelta(days=4)).isoformat())
-            values.setdefault("planDone", any(values.get(f"plan{i}") for i in range(5)))
-            values.setdefault("reviewDone", False)
+            set_submission_flags(values, current)
             records[key] = {**values, "name": user.name}
             versions[key] = version(r, d)
         return JsonResponse({"name": user.name, "records": records,
@@ -228,8 +233,7 @@ def workspace(request):
             report = report or WeeklyReport(user=user, week_start=week)
             submit(report, data, action)
         old = published(report) if report else {}
-        for part, keys in (("plan", PLAN_SECTION), ("review", REVIEW_SECTION)):
-            data[part + "Done"] = bool(old.get(part + "Done") and all(data[k] == old[k] for k in keys))
+        set_submission_flags(data, old)
         draft, _ = WeeklyDraft.objects.update_or_create(
             user=user, week_start=week, defaults={"payload": data}
         )

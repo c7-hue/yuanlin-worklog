@@ -19,12 +19,12 @@ def styled_fields(form):
 class LoginForm(AuthenticationForm):
     username = forms.CharField(
         label="账号或邮箱",
-        widget=forms.TextInput(attrs={"autofocus": True, "placeholder": "请输入账号或邮箱"}),
+        widget=forms.TextInput(attrs={"autofocus": True, "autocomplete": "username", "placeholder": "请输入账号或邮箱"}),
     )
     password = forms.CharField(
         label="密码",
         strip=False,
-        widget=forms.PasswordInput(attrs={"placeholder": "请输入密码"}),
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "placeholder": "请输入密码"}),
     )
 
     def __init__(self, *args, **kwargs):

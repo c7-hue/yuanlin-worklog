@@ -5,12 +5,26 @@ nav{gap:clamp(14px,2vw,30px);margin-left:clamp(22px,4vw,65px)}.roleSwitch{backgr
 #overview .budgetMetric i{flex:none}
 #overview .budgetMetric span{min-width:0;white-space:normal;overflow-wrap:anywhere}
 #overview .budgetMetric:last-child i{color:#765b96;background:#efeafb}
-#overview a.budgetMetric,.finance .actions a,.purchaseRow a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap;transition:.14s}
-#overview a.budgetMetric{justify-content:start;color:inherit;font-size:.9375rem}
-#overview a.budgetMetric:hover{color:var(--teal)}
-#overview a.budgetMetric:active{transform:translateY(1px)}
+.finance .actions a,.purchaseRow a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap;transition:.14s}
+.shoppingTitle,.itemActions{display:flex;align-items:center;gap:14px}
+.shoppingTitle select{border:1px solid var(--line);background:white;padding:7px 10px;border-radius:8px;font-size:.9rem}
+.shoppingItem .itemActions{justify-self:end;gap:12px}
+.itemActions :is(a,button){padding:0;color:var(--teal);font-weight:500}
+.itemActions .removeItem{color:#b74040}
+.itemActions :is(a,button):hover{text-decoration:underline}
+.shoppingItem .itemNotes{grid-column:1/-1;justify-self:stretch;background:#f5f9fa;border-radius:7px;color:#526b7b;padding:8px 12px;font-size:.84rem;white-space:pre-wrap}
+.shoppingItem strong small{font-weight:400}
+@media(min-width:741px){
+ .purchaseRow.shoppingItem{grid-template-columns:minmax(0,2fr) 1fr 1.1fr 1fr minmax(64px,.7fr) 150px}
+}
+@media(max-width:740px){
+ .shoppingTitle{margin-top:16px;justify-content:space-between}
+ .shoppingTitle h2{margin:0}
+ .shoppingItem .itemActions{grid-column:1/-1;justify-self:stretch;justify-content:space-between;border-top:1px solid var(--line);padding-top:6px}
+ .shoppingItem .buyer::before{content:'记录人　';color:var(--muted);font-size:.84rem}
+ .shoppingItem .need{grid-column:1/-1}
+}
 @media(max-width:800px){
  #overview .budgetMetric{min-height:88px}
- #overview a.budgetMetric{justify-content:center}
 }
 @media(max-width:425px){.budgetTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}}

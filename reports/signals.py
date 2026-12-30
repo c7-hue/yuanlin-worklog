@@ -6,7 +6,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from .models import DailyReport, WeeklyDayPlan, WeeklyDraft, WeeklyReport
-from .workspace import STATUS, merge_draft, published
+from .workspace import STATUS, merge_draft, published, set_submission_flags
 
 SYNCING = ContextVar("daily_weekly_sync", default=False)
 
@@ -20,13 +20,13 @@ def sync_guard():
         SYNCING.reset(token)
 
 
-def update_draft_values(draft, values):
+def update_draft_values(draft, values, current):
     """Apply fields explicitly edited in a daily report to its private draft."""
     if not draft or not draft.pk:
         return
     payload = dict(draft.payload)
     payload.update(values)
-    payload["planDone"] = any(payload.get(f"plan{i}") for i in range(5))
+    set_submission_flags(payload, current)
     draft.payload = payload
     draft.save()
 
@@ -73,15 +73,17 @@ def sync_next_day_plan(instance):
             day.save()
         next_report.save(update_fields=["updated_at"])
         if next_draft:
-            merge_draft(next_draft, before, published(next_report))
+            current = published(next_report)
+            merge_draft(next_draft, before, current)
             update_draft_values(
                 next_draft,
                 {f"plan{next_date.weekday()}": instance.tomorrow_plan},
+                current,
             )
     elif next_draft:
         payload = dict(next_draft.payload)
         payload[f"plan{next_date.weekday()}"] = instance.tomorrow_plan
-        payload["planDone"] = any(payload.get(f"plan{i}") for i in range(5))
+        payload["planDone"] = False
         next_draft.payload = payload
         next_draft.save()
 
@@ -112,7 +114,7 @@ def sync_daily_to_weekly(sender, instance, raw=False, **kwargs):
                 week_start + timedelta(days=4)
             ).isoformat()
             payload["name"] = instance.user.name
-            payload["planDone"] = any(payload.get(f"plan{i}") for i in range(5))
+            payload["planDone"] = False
             payload["reviewDone"] = False
             draft.payload = payload
             draft.save()
@@ -131,7 +133,8 @@ def sync_daily_to_weekly(sender, instance, raw=False, **kwargs):
         day.save()
     report.save(update_fields=["updated_at"])
     if draft:
-        merge_draft(draft, before, published(report))
+        current = published(report)
+        merge_draft(draft, before, current)
         update_draft_values(
             draft,
             {
@@ -140,6 +143,7 @@ def sync_daily_to_weekly(sender, instance, raw=False, **kwargs):
                 f"issue{weekday}": instance.difficulty,
                 f"state{weekday}": str(STATUS.index(instance.status)),
             },
+            current,
         )
     sync_next_day_plan(instance)
 

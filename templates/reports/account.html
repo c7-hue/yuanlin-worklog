@@ -30,6 +30,7 @@
         <p class="muted password-tip">新密码不能与当前密码相同，也不能是常见密码或纯数字。修改后当前登录不会退出。</p>
         <form method="post">
             {% csrf_token %}
+            <input type="text" name="username" autocomplete="username" value="{{ user.username }}" hidden>
             {% include 'reports/_form_fields.html' %}
             <div class="form-actions"><button class="button button-primary" type="submit">确认修改密码</button></div>
         </form>

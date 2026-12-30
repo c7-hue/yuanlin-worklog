@@ -32,7 +32,8 @@ const endpoint=document.body.dataset.center,drawer=$('drawer'),confirmBox=$('con
 const roleNames={owner:'主管理员',manager:'汇报管理员',staff:'员工'};
 const labels={planned_work:'今天目标完成',expected_result:'预期成果 / 交付物',tomorrow_plan:'下一步工作计划',difficulty:'遇到的困难 / 需要协助'};
 const typeName={daily:'日报',weekly:'周报'};
-let exportRows=[],snapshot,users,me,admin,owner,activePage=location.hash==='#budget'?'budget':'hub',kind=location.hash==='#weekly'?'weekly':'daily',day=today;
+const shoppingParam=()=>new URLSearchParams(location.search).get('shopping');
+let exportRows=[],snapshot,users,me,admin,owner,activePage=location.hash==='#budget'||shoppingParam()?'budget':'hub',kind=location.hash==='#weekly'?'weekly':'daily',day=today;
 const requestedDay=new URLSearchParams(location.search).get('week');
 if(/^\d{4}-\d{2}-\d{2}$/.test(requestedDay)&&Number.isFinite(Date.parse(requestedDay)))day=requestedDay;
 let timer,keyword='',person='',flag='',from='',to='',limit=30;
@@ -59,7 +60,7 @@ async function loadDashboard(){
  render()
 }
 function who(u){return '<div class="who"><span class="avatar">'+esc(Array.from(u.name)[0])+'</span><div><strong>'+esc(u.name)+'</strong><small>'+esc(u.dept||roleNames[u.role])+'</small></div></div>'}
-function navigate(page){if(page==='budget'||location.hash==='#budget')history.replaceState(null,'',location.pathname+(page==='budget'?'#budget':''));activePage=page;keyword=person=flag=from=to='';limit=30;render()}
+function navigate(page){if(page==='budget'||activePage==='budget')history.replaceState(null,'',location.pathname+(page==='budget'?'#budget':''));activePage=page;keyword=person=flag=from=to='';limit=30;render()}
 function reportTitle(k,d){return k==='daily'?cn(d):period(d)}
 function planLink(start){location.href=snapshot.planUrl+'?week='+start}
 function render(){

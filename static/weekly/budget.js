@@ -7,6 +7,9 @@
  const sum=arr=>arr.reduce((total,i)=>total+i.price*i.qty,0);
  const control=(text,act,cls='outline')=>'<button type="button" class="'+cls+'" data-budget="'+act+'">'+text+'</button>';
  let rows=[],tab='all',search='',month='',generation=0;
+ let shoppingStatus='pending';
+ const filters=[['pending','待购买'],['bought','已购买'],['all','全部记录']];
+ if($('toast').textContent)toast($('toast').textContent);
  const isBoss=()=>owner;
  const applicant=()=>me;
  async function request(body){
@@ -18,6 +21,10 @@
  }
  window.renderBudget=async()=>{
   const seq=++generation;
+  const selected=shoppingParam();
+  if(filters.some(([value])=>value===selected)){
+   tab='shopping';shoppingStatus=selected;
+  }else if(tab==='shopping')reset();
   $('title').textContent=isBoss()?'采购预算审批':'我的采购申请';
   $('badge').textContent=isBoss()?'主管理员':'员工';
   $('sub').textContent=isBoss()?'核对采购明细，审批团队预算':'提交采购需求，跟踪审批进度';
@@ -29,38 +36,40 @@
    rows=data;draw()
   }catch(e){if(activePage==='budget'&&generation===seq)$('center').innerHTML='<div class="empty">无法加载采购申请　'+control('重新加载','refresh')+'</div>'}
  };
- const shoppingUrl=esc(document.body.dataset.shoppingUrl);
  const metric=(pic,label,value)=>'<i>'+icon(pic)+'</i><span><small>'+label+'</small><strong>'+value+'</strong></span>';
  let shoppingItems=null;
  function draw(){
   const pending=rows.filter(r=>r.status==='pending'),approved=rows.filter(r=>r.status==='approved'&&new Date(Date.parse(r.reviewed)+28800000).toISOString().slice(0,7)===today.slice(0,7));
   const shopping=tab==='shopping';
+  const target=location.pathname+(shopping?'?shopping='+shoppingStatus:'')+'#budget';
+  if(location.pathname+location.search+location.hash!==target)history.replaceState(null,'',target);
   $('overview').hidden=false;
   $('overview').innerHTML=[
    control(metric('clip','待审批申请',pending.length+' 笔'),'pending','budgetMetric'),
    control(metric('history','待审批金额',money(pending.reduce((n,r)=>n+r.cents,0))),'pending','budgetMetric'),
    control(metric('check','本月已批准',money(approved.reduce((n,r)=>n+r.cents,0))),'current','budgetMetric'),
-   '<a class="budgetMetric" href="'+shoppingUrl+'">'+metric('bag','待购清单','<span id="shopping-pending">—</span> 项')+'</a>'
+   control(metric('bag','待购清单','<span id="shopping-pending">—</span> 项'),'tab:shopping','budgetMetric')
   ].join('');
-  const heading=shopping?'待购物品':(isBoss()?'团队采购申请':'申请记录');
-  const action=shopping?'<a class="primary" href="'+shoppingUrl+'">管理清单</a>':(!isBoss()?control('＋ 新建申请','new','primary'):'');
+  const heading=shopping?'<div class="shoppingTitle"><h2>待购清单</h2>'+select('shoppingStatus','购买状态',filters,shoppingStatus)+'</div>':'<h2>'+(isBoss()?'团队采购申请':'申请记录')+'</h2>';
+  const action=shopping?'<a class="primary" href="'+esc(document.body.dataset.shoppingCreate)+'">＋ 添加待购物品</a>':(!isBoss()?control('＋ 新建申请','new','primary'):'');
   const tabs=Object.entries({all:'全部',...states,shopping:'待买'}).map(([k,v])=>
    control(v+(k==='pending'?' '+pending.length:''),'tab:'+k,tab===k?'active':'')
   ).join('');
   const placeholder=shopping?'搜索物品、规格或记录人':'搜索物品、申请人或用途';
-  const note=shopping?'仅显示待购清单中尚未购买的物品，金额为预计小计。':
+  const note=shopping?'<span id="shopping-total"></span>物品仅供团队记录，无需审批。':
    month?'仅显示本月批准的申请。点击「全部」恢复列表。':'金额单位为人民币。本月已批准金额按审批日期统计，审批通过后仍需另行采购和付款。';
-  $('center').innerHTML='<div class="toolbar"><h2>'+heading+'</h2><div class="actions">'+control('刷新','refresh')+action+'</div></div>'+
+  $('center').innerHTML='<div class="toolbar">'+heading+'<div class="actions">'+control('刷新','refresh')+action+'</div></div>'+
    '<div class="budgetTools"><div class="budgetTabs">'+tabs+'</div><input id="budgetFind" aria-label="'+(shopping?'搜索待购物品':'搜索采购')+'" type="search" placeholder="'+placeholder+'" value="'+esc(search)+'"></div>'+
    '<div id="orders"></div><p class="sheet-note">'+note+'</p>';
   $('budgetFind').oninput=e=>{search=e.target.value;list()};
+  if(shopping)$('f-shoppingStatus').onchange=e=>{shoppingStatus=e.target.value;search='';draw()};
   shoppingItems=null;
   list();
   loadShopping($('shopping-pending'),shopping)
  }
  async function loadShopping(counter,includeItems){
   try{
-   const url=document.body.dataset.shoppingSummary+(includeItems?'?include=items':'');
+   const url=document.body.dataset.shoppingSummary+(includeItems?'?include=items&status='+shoppingStatus:'');
    const response=await fetch(url,{cache:'no-store'});
    if(!response.ok||response.redirected)throw Error();
    const data=await response.json();
@@ -73,23 +82,54 @@
    }
   }
  }
- const tableHeader=labels=>'<div class="purchaseRow heading">'+labels.map(x=>'<span>'+x+'</span>').join('')+'</div>';
+ const tableHeader=(labels,cls='')=>'<div class="purchaseRow heading '+cls+'">'+labels.map(x=>'<span>'+x+'</span>').join('')+'</div>';
  function listShopping(){
-  if(!shoppingItems){
+  if(shoppingItems===null){
    $('orders').innerHTML='<div class="empty">正在读取待购物品…</div>';
    return
   }
   const query=search.trim().toLowerCase();
-  const matches=shoppingItems.filter(i=>[i.name,i.specification,i.category,i.creator].join(' ').toLowerCase().includes(query));
+  const matches=shoppingItems.filter(i=>[i.name,i.specification,i.category,i.creator,i.notes].join(' ').toLowerCase().includes(query));
+  $('shopping-total').textContent=matches.length+' 项 · 预计合计 '+money(matches.reduce((n,i)=>n+i.subtotal,0))+'　';
   if(!matches.length){
-   $('orders').innerHTML='<div class="empty">'+icon('bag')+(query?'没有匹配的待购物品':'暂无待购物品')+'</div>';
+   $('orders').innerHTML='<div class="empty">'+icon('bag')+(query?'没有匹配的物品':shoppingStatus==='bought'?'暂无已购物品':'暂无待购物品')+'</div>';
    return
   }
-  $('orders').innerHTML=tableHeader(['待购物品','记录人','预计小计','预计购买','状态','操作'])+matches.map(i=>
-   '<div class="purchaseRow"><div><b>'+esc(i.name)+' × '+esc(i.quantity)+'</b><small>'+esc([i.category,i.specification].filter(Boolean).join(' · '))+'</small></div>'+
-   '<div class="buyer">'+esc(i.creator)+'</div><strong>'+money(i.subtotal)+'</strong><span class="need expected">'+esc(i.expected_date||'未定')+'</span>'+
-   '<div><span class="flag pending">待买</span></div><a class="outline" href="'+esc(i.edit_url)+'">编辑</a></div>'
-  ).join('')
+  $('orders').innerHTML=tableHeader(['物品 / 规格','记录人','预计小计','预计购买','状态','操作'],'shoppingItem')+matches.map(i=>{
+   const bought=i.status==='bought';
+   return '<div class="purchaseRow shoppingItem"><div><b>'+esc(i.name)+' × '+esc(i.quantity)+'</b><small>'+esc([i.category,i.specification].filter(Boolean).join(' · '))+'</small></div>'+
+    '<div class="buyer">'+esc(i.creator)+'</div><strong>'+money(i.subtotal)+'<small>单价 '+money(i.unit_price)+'</small></strong><span class="need expected">'+esc(i.expected_date||'未定')+'</span>'+
+    '<div><span class="flag '+(bought?'approved">已买':'pending">待买')+'</span></div>'+
+    '<div class="itemActions"><a href="'+esc(i.edit_url)+'">编辑</a>'+control(bought?'标记待买':'标记已买','toggleItem:'+i.id,'')+control('删除','deleteItem:'+i.id,'removeItem')+'</div>'+
+    (i.notes?'<div class="itemNotes">'+esc(i.notes)+'</div>':'')+'</div>'
+  }).join('')
+ }
+ function changeItem(button,id,remove){
+  const item=shoppingItems.find(i=>i.id===id);
+  if(!item)return;
+  if(!remove)return saveItem(button,item,false);
+  confirmBox.innerHTML='<h2>删除待购记录？</h2><p>“'+esc(item.name)+'”将从团队清单中移除，删除后无法恢复。</p>'+
+   '<div class="footrow"><button class="outline">取消</button><button class="primary danger">确认删除</button></div>';
+  confirmBox.querySelector('.outline').onclick=()=>confirmBox.close();
+  confirmBox.querySelector('.primary').onclick=()=>{confirmBox.close();saveItem(button,item,true)};
+  confirmBox.showModal()
+ }
+ async function saveItem(button,item,remove){
+  const status=item.status==='bought'?'pending':'bought';
+  const actions=button.closest('.itemActions');
+  actions.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{
+   const response=await fetch(remove?item.delete_url:item.toggle_url,{
+    method:'POST',headers:{Accept:'application/json','X-CSRFToken':document.querySelector('[name=csrfmiddlewaretoken]').value},
+    body:remove?null:new URLSearchParams({status})
+   });
+   if(!response.ok||response.redirected)throw Error();
+   if(activePage==='budget')draw();
+   toast(remove?'已删除待购记录':status==='bought'?'已标记为已买':'已恢复为待买')
+  }catch{
+   actions.querySelectorAll('button').forEach(b=>b.disabled=false);
+   toast('更新失败，请刷新后重试。')
+  }
  }
  function list(){
   if(tab==='shopping')return listShopping();
@@ -102,7 +142,7 @@
  function form(r){
   const d=r?.detail||{};
   const earliest=add(today,-3);
-  const content='<p class="recordinfo">申请人　'+esc(applicant().name)+'　'+esc(applicant().dept)+'</p><div class="two"><label class="field">费用类别'+select('category','费用类别',groups.map(v=>[v,v]),d.category)+'</label><label class="field">采购时间<input type="date" name="due" min="'+earliest+'" required value="'+(d.due>=earliest?d.due:earliest)+'"></label></div><div class="itemsHead"><b>采购明细</b>'+control('＋ 添加物品','add','link')+'</div><div id="lines"></div><div class="total">申请总额 <strong id="sum"></strong></div><div class="two"><label class="field">采购用途<textarea name="purpose" required maxlength="1000" placeholder="用于哪个项目或任务？">'+esc(d.purpose)+'</textarea></label><label class="field">申请原因<textarea name="reason" required maxlength="1000" placeholder="为什么现在需要采购？">'+esc(d.reason)+'</textarea></label></div><label class="field">供应商或报价来源（选填）<input name="vendor" maxlength="200" placeholder="商家名称、报价说明或链接" value="'+esc(d.vendor)+'"></label>';
+  const content='<p class="recordinfo">申请人　'+esc(applicant().name)+'　'+esc(applicant().dept)+'</p><div class="two"><label class="field">费用类别'+select('category','费用类别',groups.map(v=>[v,v]),d.category)+'</label><label class="field">采购时间<input type="date" name="due" min="'+earliest+'" required value="'+esc(d.due||today)+'">'+(d.due&&d.due<earliest?'<small>原采购时间已超出补填范围，请重新选择。</small>':'')+'</label></div><div class="itemsHead"><b>采购明细</b>'+control('＋ 添加物品','add','link')+'</div><div id="lines"></div><div class="total">申请总额 <strong id="sum"></strong></div><div class="two"><label class="field">采购用途<textarea name="purpose" required maxlength="1000" placeholder="用于哪个项目或任务？">'+esc(d.purpose)+'</textarea></label><label class="field">申请原因<textarea name="reason" required maxlength="1000" placeholder="为什么现在需要采购？">'+esc(d.reason)+'</textarea></label></div><label class="field">供应商或报价来源（选填）<input name="vendor" maxlength="200" placeholder="商家名称、报价说明或链接" value="'+esc(d.vendor)+'"></label>';
   dialog(r?'修改采购申请':'新建采购申请',content,btn('取消','close')+submitLabel(r?'保存并重新提交':'提交审批'),async v=>{
    const items=readItems();if(!items.length||items.some(i=>!i.item||!Number.isInteger(i.qty)||i.qty<1||i.price<=0)||!v.purpose.trim()||!v.reason.trim())throw Error('请完整填写物品、数量、单价、用途和申请原因');
    await request({...v,action:r?'update':'submit',id:r?.id,items});reset()
@@ -143,6 +183,8 @@
  document.addEventListener('click',e=>{
   const button=e.target.closest('[data-budget]');if(!button||activePage!=='budget')return;
   const [act,k]=button.dataset.budget.split(':');
+  if(act==='toggleItem'||act==='deleteItem')return changeItem(button,k,act==='deleteItem');
+  if(act==='tab'&&k==='shopping')shoppingStatus='pending';
   if(act==='refresh')return window.renderBudget();
   if(act==='new')return form();
   if(act==='add')return line();
