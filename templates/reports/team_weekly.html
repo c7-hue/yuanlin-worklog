@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}团队周报{% endblock %}
 {% block page_name %}团队周报{% endblock %}
 {% block content %}
@@ -21,7 +22,7 @@
 <div class="weekly-team-list">
     {% for row in rows %}
         <article class="panel weekly-member-card">
-            <header class="report-author"><span class="avatar">{{ row.member.name|slice:":1" }}</span><div><h3>{{ row.member.name }}</h3><p>{{ row.member.department|default:"团队成员" }} · 本周 {{ row.dailies|length }} 份日报</p></div><span class="status {% if row.weekly %}done{% endif %}">{% if row.weekly %}{% if row.weekly.review_date %}已复盘 · {{ row.weekly.review_date|date:"m/d" }}{% elif row.weekly.week_summary %}复盘已填写{% else %}计划已填写{% endif %}{% else %}周报未提交{% endif %}</span></header>
+            <header class="report-author"><span class="avatar">{{ row.member.name|slice:":1" }}</span><div><h3>{{ row.member.name }}</h3><p>{{ row.member.department|default:"团队成员" }} · 本周 {{ row.dailies|length }} 份日报</p></div><span class="member-export-actions"><span class="status {% if row.weekly %}done{% endif %}">{% if row.weekly %}{% if row.weekly.review_date %}已复盘 · {{ row.weekly.review_date|date:"m/d" }}{% elif row.weekly.week_summary %}复盘已填写{% else %}计划已填写{% endif %}{% else %}周报未提交{% endif %}</span><button class="button button-secondary button-small weekly-word-export" type="button" data-export-weekly-word="{{ row.member.id }}" aria-label="导出 {{ row.member.name }} 的 Word 周报">导出 Word ↓</button></span></header>
             {% if row.weekly %}
                 <div class="weekly-summary-grid">
                     <div class="report-section"><h4><span class="section-marker green"></span>本周最重要的工作成果</h4><p>{% if row.weekly.week_summary %}{{ row.weekly.week_summary|linebreaksbr }}{% else %}<span class="muted">周五复盘尚未填写</span>{% endif %}</p></div>
@@ -48,5 +49,9 @@
         </article>
     {% empty %}<div class="panel empty-state large"><strong>没有可显示的成员</strong></div>{% endfor %}
 </div>
+{{ word_rows|json_script:"weekly-word-data" }}
+<script src="{% static 'weekly/word-template.js' %}"></script>
+<script src="{% static 'weekly/export.js' %}"></script>
+<script src="{% static 'reports/team-weekly-export.js' %}"></script>
 {% endblock %}
 

@@ -349,6 +349,44 @@ def weekly_team_data(selected_week, selected_user_id=None):
     return rows, weekly_reports, daily_reports
 
 
+def weekly_word_rows(rows, selected_week):
+    """Build published Word-export data for every visible team member."""
+    export_rows = []
+    for row in rows:
+        member = row["member"]
+        weekly = row["weekly"]
+        values = published(weekly) if weekly else {}
+        for daily in row["dailies"]:
+            weekday = daily.report_date.weekday()
+            if weekday <= 4:
+                values.setdefault(f"plan{weekday}", daily.planned_work)
+                values.setdefault(f"goal{weekday}", daily.expected_result)
+                values.setdefault(f"issue{weekday}", daily.difficulty)
+                values.setdefault(
+                    f"state{weekday}",
+                    str(STATUS.index(daily.status))
+                    if daily.status in STATUS
+                    else "0",
+                )
+            next_date = daily.report_date + timedelta(days=1)
+            if next_date.weekday() <= 4 and daily.tomorrow_plan:
+                values.setdefault(
+                    f"plan{next_date.weekday()}", daily.tomorrow_plan
+                )
+        values.setdefault("date", (selected_week + timedelta(days=4)).isoformat())
+        values["planDone"] = any(values.get(f"plan{i}") for i in range(5))
+        values.setdefault("reviewDone", False)
+        export_rows.append(
+            {
+                "member_id": member.id,
+                "start": selected_week.isoformat(),
+                "name": member.name,
+                "data": values,
+            }
+        )
+    return export_rows
+
+
 @login_required
 def team_weekly(request):
     selected_week = parse_date(request.GET.get("week"), current_week_start())
@@ -367,6 +405,7 @@ def team_weekly(request):
             "next_week": selected_week + timedelta(days=7),
             "is_current_week": selected_week == current_week_start(),
             "selected_user_id": selected_user_id,
+            "word_rows": weekly_word_rows(rows, selected_week),
             "weekly_count": weekly_reports.count(),
             "daily_count": daily_reports.count(),
         },

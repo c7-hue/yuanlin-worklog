@@ -10,7 +10,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .models import DailyReport, PurchaseRequest, ShoppingItem, WeeklyReport
+from .models import DailyReport, PurchaseRequest, ShoppingItem, User, WeeklyReport
 
 logger = logging.getLogger(__name__)
 
@@ -84,21 +84,94 @@ def clean_history(raw_history):
 
 def should_include_team(message):
     keywords = ("团队", "公司", "大家", "所有人", "成员", "同事", "汇总", "统计", "全员")
-    return any(keyword in message for keyword in keywords)
+    return any(keyword in message for keyword in keywords) or bool(
+        mentioned_members(message)
+    )
 
 
-def team_context():
+def mentioned_members(message):
+    """Resolve names and common Chinese title mentions without broadening access."""
+    folded = message.casefold()
+    matched = []
+    for user in User.objects.filter(is_active=True).order_by("id"):
+        names = (user.display_name, user.first_name, user.username)
+        if any(name and name.casefold() in folded for name in names):
+            matched.append(user)
+            continue
+        surname = user.name[:1]
+        if surname and any(
+            f"{surname}{title}" in message for title in ("总", "经理", "老师")
+        ):
+            matched.append(user)
+    return matched
+
+
+def team_context(message=""):
     lines = ["以下为当前用户有权限查看的团队已发布内容，不包含私人草稿或账号凭据："]
-    daily = DailyReport.objects.select_related("user").order_by("-report_date", "-updated_at")[:5]
+    today = timezone.localdate()
+    week_start = today - timedelta(days=today.weekday())
+    members = mentioned_members(message)
+    daily_query = DailyReport.objects.select_related("user").order_by(
+        "-report_date", "-updated_at"
+    )
+    if members:
+        daily_query = daily_query.filter(user__in=members)
+    daily = daily_query[:30]
     for report in daily:
         lines.append(
-            f"- 团队日报 {report.report_date} / {report.user.name}：{clipped(report.planned_work, 700)}"
+            f"- 团队日报 {report.report_date} / {report.user.name}："
+            f"工作：{clipped(report.planned_work, 700)}；"
+            f"交付物：{clipped(report.expected_result, 300)}；"
+            f"下一步：{clipped(report.tomorrow_plan, 300)}；"
+            f"状态：{report.get_status_display()}"
         )
-    weekly = WeeklyReport.objects.select_related("user").order_by("-week_start", "-updated_at")[:4]
+
+    if "今天" in message:
+        members_for_today = members or list(User.objects.filter(is_active=True))
+        reported_ids = set(
+            DailyReport.objects.filter(
+                user__in=members_for_today, report_date=today
+            ).values_list("user_id", flat=True)
+        )
+        for member in members_for_today:
+            if member.id not in reported_ids:
+                lines.append(f"- {today} / {member.name}：今天尚未提交日报。")
+
+    weekly_query = (
+        WeeklyReport.objects.select_related("user")
+        .prefetch_related("day_plans")
+        .order_by("-week_start", "-updated_at")
+    )
+    if members:
+        weekly_query = weekly_query.filter(user__in=members)
+    weekly = weekly_query[:12]
     for report in weekly:
-        lines.append(
-            f"- 团队周报 {report.week_start} / {report.user.name}：{clipped(report.week_summary or report.coordination_needed, 700)}"
-        )
+        summary = report.week_summary or report.coordination_needed
+        if summary:
+            lines.append(
+                f"- 团队周报 {report.week_start} / {report.user.name}：{clipped(summary, 700)}"
+            )
+        if report.week_start == week_start and today.weekday() <= 4:
+            today_plan = next(
+                (
+                    day
+                    for day in report.day_plans.all()
+                    if day.weekday == today.weekday()
+                ),
+                None,
+            )
+            if today_plan:
+                lines.append(
+                    f"- 今日周计划 {today} / {report.user.name}（计划，不代表已完成）："
+                    f"{clipped(today_plan.planned_work, 900)}；"
+                    f"预期交付：{clipped(today_plan.expected_result, 400)}"
+                )
+        if members and "周" in message:
+            for day in report.day_plans.all():
+                lines.append(
+                    f"- 周计划 {report.week_start} / {report.user.name} / "
+                    f"{day.get_weekday_display()}（计划）：{clipped(day.planned_work, 500)}"
+                )
     purchases = PurchaseRequest.objects.select_related("applicant").order_by("-submitted")[:5]
     for purchase in purchases:
         detail = purchase.detail if isinstance(purchase.detail, dict) else {}
@@ -137,6 +210,7 @@ def chat(request):
 4. 协助整理采购申请，引导用户补充物品、数量、单价、用途、原因和预计采购日期；
 5. 提供一般办公和写作建议。
 不得编造用户已经完成的工作、数据或成果。信息不足时，请说明需要补充什么。
+    日报和周计划必须区分：周计划是安排，不代表已经完成；没有当天日报时要明确说明，再提供当天周计划。
 你只能提供建议和文本，不能直接保存、修改或删除任何汇报，也不能批准采购或付款。需要用户提供更多事实时，请提出简短的问题。
 你只有只读权限，不得执行 SQL 或修改任何数据。团队信息只能来自上述明确提供的已发布内容。
 以下上下文仅属于当前登录用户，不要向其他人透露，也不要把草稿描述为已提交内容。"""
@@ -147,7 +221,7 @@ def chat(request):
         {"role": "user", "content": message},
     ]
     if should_include_team(message):
-        messages.insert(2, {"role": "system", "content": team_context()})
+        messages.insert(2, {"role": "system", "content": team_context(message)})
     payload = json.dumps(
         {
             "model": settings.KIMI_MODEL,
