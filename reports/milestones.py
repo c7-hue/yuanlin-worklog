@@ -1,3 +1,6 @@
+import secrets
+import time
+
 from django import forms
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
@@ -149,6 +152,7 @@ def delete(request, pk):
     return redirect("milestones")
 
 
+@never_cache
 @login_required
 @require_POST
 @transaction.atomic
@@ -156,15 +160,42 @@ def complete(request, pk):
     item = get_object_or_404(Milestone.objects.select_for_update(), pk=pk)
     if not item.date or (item.category == Category.COMPANY and not management(request.user)):
         raise PermissionDenied
-    if not item.assignees.filter(pk=request.user.pk).exists():
+    undo = request.POST.get("action") == "undo"
+    members = list(item.assignees.order_by("pk"))
+    if undo:
+        if request.user.pk != item.completed_by_id and role(request.user) != "owner":
+            raise PermissionDenied
+    elif request.user not in members:
         raise PermissionDenied
-    if item.status != Milestone.Status.DONE:
-        item.completed_on = timezone.localdate()
-        item.completed_by = request.user
-        item.status = Milestone.Status.DONE
-        item.save(update_fields=["status", "completed_on", "completed_by"])
-        refresh_assignments({(uid, day) for uid, day in affected(item) if day > item.completed_on})
-        messages.success(request, "已确认完成，所有负责人的后续安排已移除。")
+    if undo != (item.status == Milestone.Status.DONE) or (undo and not item.completed_on):
+        messages.info(request, "任务状态已更新，请重新查看。")
+        return redirect("milestones")
+
+    today = timezone.localdate()
+    state = [pk, request.user.pk, undo, item.title, item.category, item.status,
+             str(item.date), str(today), str(item.completed_on), item.completed_by_id,
+             [member.pk for member in members]]
+    key = "milestone_confirmation"
+    if "token" not in request.POST:
+        token = secrets.token_urlsafe(24)
+        request.session[key] = {"token": token, "state": state, "expires": time.time() + 600}
+        return render(request, "reports/milestones.html", {
+            "confirm_item": item, "members": members, "undo": undo, "token": token,
+        })
+    challenge = request.session.pop(key, {})
+    if (request.POST.get("ack") != "yes" or challenge.get("state") != state
+            or challenge.get("expires", 0) < time.time()
+            or request.POST["token"] != challenge.get("token")):
+        messages.warning(request, "本次操作未生效，请重新核对任务后再确认。")
+        return redirect("milestones")
+
+    cutoff = item.completed_on if undo else today
+    item.completed_on = None if undo else today
+    item.completed_by = None if undo else request.user
+    item.status = Milestone.Status.ACTIVE if undo else Milestone.Status.DONE
+    item.save(update_fields=["status", "completed_on", "completed_by"])
+    refresh_assignments({(uid, day) for uid, day in affected(item) if day > cutoff})
+    messages.success(request, "已撤销完成，任务恢复为进行中。" if undo else "已完成任务。如有误，可在已达成中撤销。")
     return redirect("milestones")
 
 

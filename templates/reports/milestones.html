@@ -4,7 +4,32 @@
 {% block extra_head %}<link rel="stylesheet" href="{% static 'reports/milestones.css' %}">{% endblock %}
 {% block content %}
 <div class="milestones">
-{% if form %}
+{% if confirm_item %}
+    <form class="panel ms-form ms-confirm" method="post" action="{% url 'milestone_complete' confirm_item.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="token" value="{{ token }}">
+        <input type="hidden" name="action" value="{% if undo %}undo{% else %}complete{% endif %}">
+        <div>
+            <div class="eyebrow">创业里程碑 · 核对任务</div>
+            <h1>{% if undo %}撤销这次完成记录？{% else %}确定这项任务已经完成？{% endif %}</h1>
+        </div>
+        <section class="ms-note">
+            <h2>{{ confirm_item.title }}</h2>
+            <p>截止日期　{{ confirm_item.date|date:"Y年m月d日" }}</p>
+            <p>负责人　{% for member in members %}{{ member.name }}{% if not forloop.last %}、{% endif %}{% endfor %}</p>
+        </section>
+        {% if undo %}
+        <p>任务将恢复为「进行中」。{% if confirm_item.category != 'company' %}此前因确认完成而移除的排期将恢复，保留成员填写的其他内容。{% endif %}</p>
+        {% else %}
+        <p>确认后，所有负责人的任务都会显示为「已达成」。{% if confirm_item.category != 'company' %}今天和之前的记录会保留，之后的任务安排将从全员的日报和周计划中移除。{% endif %}</p>
+        {% endif %}
+        <label class="ms-ack"><input type="checkbox" name="ack" value="yes" required>{% if undo %}我确认要恢复这项任务{% else %}我已核对，确认整项任务已完成{% endif %}</label>
+        <div class="ms-row">
+            <a class="button button-secondary" href="{% url 'milestones' %}" autofocus>取消，返回列表</a>
+            <button class="button button-primary" type="submit">{% if undo %}恢复为进行中{% else %}确认全员完成{% endif %}</button>
+        </div>
+    </form>
+{% elif form %}
     <a href="{% url 'milestones' %}">← 返回创业里程碑</a>
     <form class="panel ms-form" method="post" enctype="multipart/form-data">
         {% csrf_token %}
@@ -85,6 +110,15 @@
                 {% endif %}
                 {% endif %}
                 {% if entry.completed_on %}<p class="ms-members">{{ entry.completed_by.name|default:"原负责人" }} 于 {{ entry.completed_on|date:"Y年m月d日" }} 确认完成</p>{% endif %}
+                {% if entry.completed_on and entry.status == 'done' %}
+                {% if can_manage or entry.completed_by_id == user.pk %}
+                <form method="post" action="{% url 'milestone_complete' entry.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="undo">
+                    <button class="button button-secondary" type="submit">撤销完成</button>
+                </form>
+                {% endif %}
+                {% endif %}
                 {% if entry.creator %}<small>{{ entry.creator.name }} 创建</small>{% endif %}
             </article>
         </div>

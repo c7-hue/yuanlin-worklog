@@ -46,3 +46,10 @@
     .ms-tabs { font-size:.9rem; }
     .ms-node .ms-row { gap:12px; }
 }
+.ms-confirm { max-width: 560px; margin: 5vh auto; }
+.ms-confirm p { margin: 0; line-height: 1.75; }
+.ms-confirm .ms-ack { display: flex; align-items: center; gap: 12px; padding: 12px 0; cursor: pointer; }
+.ms-confirm .ms-ack input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--teal); }
+.ms-confirm input[type=hidden] { display: none; }
+.ms-confirm:not(:has(:checked)) button { opacity: .65; }
+.ms-filter { background: white; padding: 6px; border-radius: 16px; }

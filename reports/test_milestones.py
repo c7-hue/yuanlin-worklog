@@ -125,6 +125,10 @@ class AssignmentTests(TestCase):
         week = self.client.get(reverse("weekly_workspace")).json()["records"][str(self.week)]
         self.assertTrue(all("确认首版产品方案" in week[f"plan{i}"] for i in (2, 3, 4)))
 
+    def confirm(self, url, action="complete"):
+        response = self.client.post(url, {"action": action})
+        return self.client.post(url, {"token": response.context["token"], "ack": "yes", "action": action})
+
     def test_three_workdays_and_team_completion(self):
         from datetime import date
         from unittest.mock import patch
@@ -144,7 +148,7 @@ class AssignmentTests(TestCase):
         self.client.force_login(self.cto)
         self.assertEqual(self.client.get(url).status_code, 405)
         with patch("reports.milestones.timezone.localdate", return_value=date(2026, 12, 29)):
-            self.assertEqual(self.client.post(url).status_code, 302)
+            self.assertEqual(self.confirm(url).status_code, 302)
         self.client.force_login(self.owner)
         self.client.post(url)
         item.refresh_from_db()
@@ -177,7 +181,7 @@ class AssignmentTests(TestCase):
                                                  tomorrow_plan="个人工作")
         self.client.force_login(self.cto)
         with patch("reports.milestones.timezone.localdate", return_value=self.day):
-            self.client.post(reverse("milestone_complete", args=[item.pk]))
+            self.confirm(reverse("milestone_complete", args=[item.pk]))
         for row in (plan, draft, daily):
             row.refresh_from_db()
         self.assertEqual(plan.planned_work, "个人工作")
@@ -186,3 +190,45 @@ class AssignmentTests(TestCase):
         self.assertIn("确认首版产品方案", daily.planned_work)
         self.assertNotIn("确认首版产品方案", daily.tomorrow_plan)
         self.assertNotIn("2027-01-04", self.client.get(reverse("weekly_workspace")).json()["records"])
+
+    def test_mistap_and_undo(self):
+        from datetime import date
+        from unittest.mock import patch
+
+        self.assign()
+        item = Milestone.objects.get()
+        url = reverse("milestone_complete", args=[item.pk])
+        self.client.force_login(self.cto)
+        with patch("reports.milestones.timezone.localdate", return_value=date(2026, 12, 29)):
+            page = self.client.post(url)
+            self.assertContains(page, "确认全员完成")
+            self.assertContains(page, item.title)
+            item.refresh_from_db()
+            self.assertIsNone(item.completed_on)
+            self.client.post(url, {"token": page.context["token"]})
+            item.refresh_from_db()
+            self.assertIsNone(item.completed_on)
+            self.confirm(url)
+            self.assertContains(self.client.get(reverse("milestones")), "撤销完成")
+            self.client.force_login(self.other)
+            self.assertEqual(self.client.post(url, {"action":"undo"}).status_code, 403)
+            self.client.force_login(self.cto)
+            self.confirm(url, "undo")
+            item.refresh_from_db()
+            self.assertEqual(item.status, "active")
+            self.assertIsNone(item.completed_by)
+            for user in (self.owner, self.cto):
+                self.client.force_login(user)
+                week = self.client.get(reverse("weekly_workspace")).json()["records"][str(self.week)]
+                self.assertEqual(week["plan3"].count(item.title), 1)
+
+    def test_stale_confirmation_is_rejected(self):
+        self.assign()
+        item = Milestone.objects.get()
+        url = reverse("milestone_complete", args=[item.pk])
+        token = self.client.post(url).context["token"]
+        item.title = "变更后的任务"
+        item.save()
+        self.client.post(url, {"token": token, "ack": "yes"})
+        item.refresh_from_db()
+        self.assertIsNone(item.completed_on)
