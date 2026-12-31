@@ -55,6 +55,19 @@
             <button class="button button-primary">{% if importing %}导入任务{% else %}保存{% endif %}</button>
         </div>
     </form>
+    {% if cto_form %}
+    <details class="panel ms-form"{% if cto_form.errors %} open{% endif %}>
+        <summary style="cursor:pointer;font-weight:600">CTO 授权 · {% if cto_form.account.field.initial %}{{ cto_form.account.field.initial.username }}{% else %}未授权{% endif %}</summary>
+        <form method="post" class="ms-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="set_cto">
+            <input type="hidden" name="category" value="{{ category }}">
+            <p>仅限一个账号，可为所有成员导入软件和硬件任务。更换账号会撤销原授权，不授予公司发展任务的导入权限。</p>
+            <div>{{ cto_form.account.label_tag }}{{ cto_form.account }}{{ cto_form.account.errors }}</div>
+            <button class="button button-primary" type="submit">保存授权</button>
+        </form>
+    </details>
+    {% endif %}
     {% if item %}
     <details class="ms-remove">
         <summary>删除里程碑</summary>

@@ -6,6 +6,7 @@ from django import forms
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.contrib import messages
+from django.contrib.auth.models import Group
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -202,6 +203,22 @@ def complete(request, pk):
     return redirect("milestones")
 
 
+CTO_GROUP = "里程碑 CTO 代导入"
+
+
+class CTOForm(forms.Form):
+    account = forms.ModelChoiceField(
+        label="CTO 账号", required=False, empty_label="不授权（撤销现有授权）",
+        queryset=User.objects.filter(is_active=True).exclude(is_superuser=True, is_staff=True),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["account"]
+        field.label_from_instance = lambda u: f"{u.name}（{u.username}）"
+        field.initial = field.queryset.filter(groups__name=CTO_GROUP).first()
+
+
 class ImportForm(forms.Form):
     file = forms.FileField(label="思维导图 HTML 文件", widget=forms.FileInput(attrs={"accept": ".html"}))
     year = forms.IntegerField(label="起始年份", min_value=1901, max_value=9997, initial=2026,
@@ -245,7 +262,24 @@ def import_software(request):
         raise PermissionDenied
     choices = [(key, value) for key, value in Category.choices if key != Category.COMPANY or owner]
     args = (request.POST, request.FILES) if request.method == "POST" else ()
-    form = ImportForm(*args, category=category, user=request.user, may_assign=owner)
+    # A profile job title is editable by the employee and cannot grant privileges.
+    assigning = request.method == "POST" and request.POST.get("action") == "set_cto"
+    if assigning and not owner:
+        raise PermissionDenied
+    cto_form = CTOForm(request.POST if assigning else None) if owner else None
+    if assigning:
+        if "account" not in request.POST:
+            raise PermissionDenied
+        if cto_form.is_valid():
+            group, _ = Group.objects.get_or_create(name=CTO_GROUP)
+            group = Group.objects.select_for_update().get(pk=group.pk)
+            account = cto_form.cleaned_data["account"]
+            group.user_set.set([account] if account else [])
+            messages.success(request, f"已授权 {account.username} 代为导入软件和硬件任务。" if account else "已撤销 CTO 代导入权限。")
+            return redirect(reverse("milestone_import") + "?category=" + category)
+        args = ()
+    may_assign = owner or request.user.groups.filter(name=CTO_GROUP).exists()
+    form = ImportForm(*args, category=category, user=request.user, may_assign=may_assign)
     if form.is_valid():
         try:
             rows = parse_map(form.cleaned_data["file"].read(), form.cleaned_data["year"])
@@ -276,5 +310,5 @@ def import_software(request):
             return redirect(reverse("milestones") + "?category=" + category + ("&pending=1" if pending and not scheduled else ""))
     return render(request, "reports/milestones.html", {
         "form": form, "importing": True, "category": category,
-        "category_label": Category(category).label, "import_choices": choices,
+        "category_label": Category(category).label, "import_choices": choices, "cto_form": cto_form,
     })
