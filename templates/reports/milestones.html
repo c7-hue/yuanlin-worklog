@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}创业里程碑{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'reports/milestones.css' %}">{% endblock %}
+{% block content %}
+<div class="milestones">
+{% if form %}
+    <a href="{% url 'milestones' %}">← 返回创业里程碑</a>
+    <form class="panel ms-form" method="post">
+        {% csrf_token %}
+        <h1>{% if item %}编辑{% else %}新增{% endif %}里程碑</h1>
+        {{ form.non_field_errors }}
+        {% for field in form %}
+            <div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+        {% endfor %}
+        <div class="ms-row">
+            <a class="button button-secondary" href="{% url 'milestones' %}">取消</a>
+            <button class="button button-primary">{% if item %}保存修改{% else %}发布到团队{% endif %}</button>
+        </div>
+    </form>
+    {% if item %}
+    <details class="ms-remove">
+        <summary>删除里程碑</summary>
+        <form method="post" action="{% url 'milestone_delete' item.pk %}">
+            {% csrf_token %}
+            <p>确认从团队时间线删除「{{ item.title }}」？删除后无法恢复。</p>
+            <button class="button button-danger">确认删除</button>
+        </form>
+    </details>
+    {% endif %}
+{% else %}
+    <header class="ms-row">
+        <div><div class="eyebrow">团队历程</div><h1>创业里程碑</h1></div>
+        {% if can_manage %}<a class="button button-primary" href="{% url 'milestone_create' %}">＋ 新增里程碑</a>{% endif %}
+    </header>
+    <nav class="ms-filter" aria-label="按进度筛选">
+        <a href="{% url 'milestones' %}" {% if not status %}aria-current="page"{% endif %}>全部</a>
+        {% for value,label in choices %}
+        <a href="?status={{ value }}" {% if status == value %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+    {% for entry in items %}
+        {% ifchanged entry.date.year %}<h2>{{ entry.date.year }} 年</h2>{% endifchanged %}
+        <div class="ms-node {{ entry.status }}">
+            <article class="panel">
+                <div class="ms-row">
+                    <div><span>{{ entry.get_status_display }}</span>
+                        <time datetime="{{ entry.date|date:'Y-m-d' }}">{% if entry.status == 'done' %}达成{% else %}目标{% endif %} · {{ entry.date|date:"m月d日" }}</time>
+                    </div>
+                    {% if can_manage %}<a class="button button-small button-ghost" href="{% url 'milestone_edit' entry.pk %}">编辑</a>{% endif %}
+                </div>
+                <h3>{{ entry.title }}</h3>
+                {% if entry.details %}<p>{{ entry.details|linebreaksbr }}</p>{% endif %}
+                {% if entry.creator %}<small>{{ entry.creator.name }} 创建</small>{% endif %}
+            </article>
+        </div>
+    {% empty %}
+        <div class="panel ms-empty">
+            {% if status %}暂无符合条件的里程碑。<a href="{% url 'milestones' %}">查看全部</a>
+            {% elif can_manage %}<h2>记录团队的第一个重要时刻</h2><p>从公司成立、首版样机完成，或下一个研发目标开始。</p>
+            {% else %}暂无里程碑，管理员发布后将在这里展示。{% endif %}
+        </div>
+    {% endfor %}
+{% endif %}
+</div>
+{% endblock %}

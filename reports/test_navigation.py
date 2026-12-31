@@ -20,6 +20,7 @@ class NavigationTests(TestCase):
             "团队日报",
             "团队周报",
             "历史记录",
+            "创业里程碑",
             "个人中心",
             "退出",
         )

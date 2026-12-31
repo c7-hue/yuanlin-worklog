@@ -1,0 +1,27 @@
+.milestones { max-width: 860px; margin: auto; color: var(--navy); }
+.milestones h1 { margin: 0; font-size: clamp(1.25rem, 4vw, 1.8rem); }
+.milestones h2 { font-size: 1.1rem; margin: 14px 0; }
+.ms-row, .ms-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ms-row { justify-content: space-between; }
+.ms-filter { margin: 24px 0; gap: 4px; }
+.ms-filter a { padding: 8px 12px; border-radius: 24px; font-size: .85rem; }
+.ms-filter [aria-current] { background: var(--teal); color: white; }
+.ms-node { --accent: #526b83; --tint: #eef3f7; position: relative; padding: 0 0 18px 28px; border-left: 2px solid #c7dedf; margin-left: 7px; }
+.ms-node.active { --accent: #945408; --tint: #fff3da; }
+.ms-node.done { --accent: var(--teal); --tint: var(--teal-soft); }
+.ms-node::before { content: ""; position: absolute; left: -7px; top: 27px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px white; }
+.ms-node article, .ms-empty, .ms-form { padding: clamp(16px, 3vw, 26px); }
+.ms-node span { color: var(--accent); background: var(--tint); padding: 4px 10px; border-radius: 20px; font-size: .8rem; }
+.ms-node time, .ms-node small { color: #597080; font-size: .8rem; }
+.ms-node time { margin-left: 5px; }
+.ms-node h3 { margin: 14px 0 8px; font-size: 1.15rem; }
+.ms-node p, .ms-empty p { color: #476173; line-height: 1.8; }
+.ms-empty { text-align: center; }
+.ms-form { display: grid; gap: 18px; margin: 20px auto; }
+.ms-form :is(input, select, textarea) { display: block; width: 100%; margin-top: 6px; padding: 11px; border: 1px solid #cbdbe3; border-radius: 8px; background: white; color: inherit; font: inherit; }
+.ms-remove, .ms-form .errorlist { color: var(--danger); overflow-wrap: anywhere; }
+.ms-remove summary { cursor: pointer; }
+@media (max-width: 520px) {
+    .ms-node { padding-left: 15px; }
+    .ms-filter a { padding: 8px; }
+}
