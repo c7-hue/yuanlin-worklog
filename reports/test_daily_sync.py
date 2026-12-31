@@ -269,7 +269,7 @@ class DailySyncTests(TestCase):
         self.assertEqual(initial["status"], "partial")
         self.assertEqual(initial["tomorrow_plan"], "草稿中的次日计划")
 
-    def test_draft_save_syncs_existing_daily_without_publishing(self):
+    def test_draft_save_syncs_existing_daily_and_publishes(self):
         daily = DailyReport.objects.create(
             user=self.user,
             report_date=self.week,
@@ -279,9 +279,8 @@ class DailySyncTests(TestCase):
             difficulty="旧困难",
             status="completed",
         )
-        public_before = published(self.report)
         payload = {
-            **public_before,
+            **published(self.report),
             "plan0": "周报草稿的新工作内容",
             "goal0": "周报草稿的新交付物",
             "issue0": "周报草稿的新困难",
@@ -310,7 +309,15 @@ class DailySyncTests(TestCase):
         self.assertEqual(daily.difficulty, "周报草稿的新困难")
         self.assertEqual(daily.status, "partial")
         self.assertEqual(daily.tomorrow_plan, "周报草稿的新次日计划")
-        self.assertEqual(published(self.report), public_before)
+        # Autosave publishes immediately: the team sees the saved content.
+        self.report.refresh_from_db()
+        current = published(self.report)
+        self.assertEqual(current["plan0"], "周报草稿的新工作内容")
+        self.assertEqual(current["goal0"], "周报草稿的新交付物")
+        self.assertEqual(current["issue0"], "周报草稿的新困难")
+        self.assertEqual(current["plan1"], "周报草稿的新次日计划")
+        self.assertEqual(self.report.day_plans.get(weekday=0).status, "partial")
+        self.assertFalse(WeeklyDraft.objects.exists())
         self.assertEqual(WeeklyReport.objects.count(), 1)
         self.assertEqual(DailyReport.objects.count(), 1)
 

@@ -291,7 +291,7 @@ class ReportViewTests(TestCase):
         content = response.content.decode("utf-8-sig")
         self.assertIn("张三", content)
         self.assertIn("李四", content)
-        self.assertIn("未提交", content)
+        self.assertIn("未写", content)
 
     def test_health_check(self):
         response = self.client.get(reverse("health"))

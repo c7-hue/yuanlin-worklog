@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, connection, transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -129,6 +130,8 @@ def daily_edit(request, report_id=None):
     )
     if request.method == "POST":
         form = DailyReportForm(request.POST, instance=report)
+        # 自动保存(前端防抖 fetch 带 X-Autosave 头):返回 JSON,不跳转,让作者留在编辑页
+        autosave = request.headers.get("X-Autosave") == "1"
         if form.is_valid():
             try:
                 with transaction.atomic():
@@ -136,8 +139,22 @@ def daily_edit(request, report_id=None):
             except IntegrityError:
                 form.add_error("report_date", "这一天已经有日报了，请刷新后修改。")
             else:
+                if autosave:
+                    return JsonResponse(
+                        {
+                            "ok": True,
+                            "id": report.pk,
+                            "editUrl": reverse("daily_edit", args=[report.pk]),
+                            "savedAt": timezone.localtime().strftime("%H:%M:%S"),
+                        }
+                    )
                 messages.success(request, "日报已保存。")
                 return redirect("dashboard")
+        if autosave:
+            return JsonResponse(
+                {"ok": False, "errors": form.errors.get_json_data()},
+                status=400,
+            )
     else:
         selected_date = report.report_date if report_id else parse_date(
             request.GET.get("date"), timezone.localdate()
@@ -486,7 +503,7 @@ def export_weekly(request):
                 csv_safe(member.username),
                 csv_safe(member.department),
                 len(row["dailies"]),
-                "已提交" if weekly else "未提交",
+                "已写" if weekly else "未写",
                 csv_safe(weekly.week_summary if weekly else ""),
                 csv_safe(weekly.unfinished_work if weekly else ""),
                 csv_safe(weekly.coordination_needed if weekly else ""),
@@ -506,7 +523,7 @@ def export_weekly(request):
             "账号",
             "部门",
             "日报份数",
-            "周报状态",
+            "周报填写状态",
             "本周最重要的工作成果",
             "未完成的工作及原因",
             "本周需要协调的事项",

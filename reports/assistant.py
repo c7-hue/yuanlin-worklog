@@ -38,16 +38,16 @@ def user_context(user):
         .first()
     )
     if weekly:
-        lines.append(f"本周（{week_start}）已提交计划：")
+        lines.append(f"本周（{week_start}）周计划：")
         for day in weekly.day_plans.all():
             lines.append(
                 f"- {day.get_weekday_display()}：{clipped(day.planned_work, 700)}；"
                 f"预期交付：{clipped(day.expected_result, 400)}"
             )
         if weekly.week_summary:
-            lines.append(f"本周已提交复盘：{clipped(weekly.week_summary)}")
+            lines.append(f"本周复盘：{clipped(weekly.week_summary)}")
     else:
-        lines.append("本周尚未提交周报。")
+        lines.append("本周尚未填写周报。")
     purchases = user.purchases.all()[:5]
     if purchases:
         lines.append("本人最近采购申请：")
@@ -107,7 +107,7 @@ def mentioned_members(message):
 
 
 def team_context(message=""):
-    lines = ["以下为当前用户有权限查看的团队已发布内容，不包含私人草稿或账号凭据："]
+    lines = ["以下为当前用户有权限查看的团队已保存内容，不包含账号凭据："]
     today = timezone.localdate()
     week_start = today - timedelta(days=today.weekday())
     members = mentioned_members(message)
@@ -135,7 +135,7 @@ def team_context(message=""):
         )
         for member in members_for_today:
             if member.id not in reported_ids:
-                lines.append(f"- {today} / {member.name}：今天尚未提交日报。")
+                lines.append(f"- {today} / {member.name}：今天尚未填写日报。")
 
     weekly_query = (
         WeeklyReport.objects.select_related("user")
@@ -152,19 +152,15 @@ def team_context(message=""):
                 f"- 团队周报 {report.week_start} / {report.user.name}：{clipped(summary, 700)}"
             )
         if report.week_start == week_start and today.weekday() <= 4:
-            today_plan = next(
-                (
-                    day
-                    for day in report.day_plans.all()
-                    if day.weekday == today.weekday()
-                ),
-                None,
-            )
-            if today_plan:
+            # 读取本周全部已填写的日计划(不只今天),用户写的内容助手都应可见
+            for day in report.day_plans.all():
+                if not day.planned_work:
+                    continue
                 lines.append(
-                    f"- 今日周计划 {today} / {report.user.name}（计划，不代表已完成）："
-                    f"{clipped(today_plan.planned_work, 900)}；"
-                    f"预期交付：{clipped(today_plan.expected_result, 400)}"
+                    f"- 本周周计划 {report.week_start} {day.get_weekday_display()} / "
+                    f"{report.user.name}（计划，不代表已完成）："
+                    f"{clipped(day.planned_work, 700)}；"
+                    f"预期交付：{clipped(day.expected_result, 300)}"
                 )
         if members and "周" in message:
             for day in report.day_plans.all():
@@ -212,8 +208,8 @@ def chat(request):
 不得编造用户已经完成的工作、数据或成果。信息不足时，请说明需要补充什么。
     日报和周计划必须区分：周计划是安排，不代表已经完成；没有当天日报时要明确说明，再提供当天周计划。
 你只能提供建议和文本，不能直接保存、修改或删除任何汇报，也不能批准采购或付款。需要用户提供更多事实时，请提出简短的问题。
-你只有只读权限，不得执行 SQL 或修改任何数据。团队信息只能来自上述明确提供的已发布内容。
-以下上下文仅属于当前登录用户，不要向其他人透露，也不要把草稿描述为已提交内容。"""
+你只有只读权限，不得执行 SQL 或修改任何数据。团队信息只能来自上述明确提供的已保存内容。
+以下上下文仅属于当前登录用户，不要向其他人透露，也不要把计划描述为已完成的成果。"""
     messages = [
         {"role": "system", "content": system_prompt},
         {"role": "system", "content": user_context(request.user)},

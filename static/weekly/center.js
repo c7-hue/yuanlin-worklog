@@ -75,12 +75,12 @@ function render(){
  if(activePage==='budget')return window.renderBudget();
  $('badge').textContent=roleNames[me.role];
  $('title').textContent=hub?(admin?'团队汇报管理':'团队工作汇报'):members?'成员与权限管理':'历史工作记录';
- $('sub').textContent=hub?(kind==='daily'?cn(day)+'　'+['周日',...days,'周六'][new Date(day).getUTCDay()]:period(monday(day))):members?'管理成员账号、所属部门和汇报权限':'按成员、时间和工作内容查找已提交的汇报';
+ $('sub').textContent=hub?(kind==='daily'?cn(day)+'　'+['周日',...days,'周六'][new Date(day).getUTCDay()]:period(monday(day))):members?'管理成员账号、所属部门和汇报权限':'按成员、时间和工作内容查找团队汇报';
  let header=members?'<h2>员工账号</h2>':'<div class="switch">'+btn('工作日报','daily',kind==='daily'?'active':'','clip')+btn('工作周报','weekly',kind==='weekly'?'active':'','book')+'</div>';
  const actions=members?(snapshot.memberUrl?btn('账号与权限管理','accounts','primary','person'):btn('添加成员','add','primary','person')):btn('导出 CSV','csv','outline','download')+btn('写日报','write','primary','pen')+btn('每周计划','plan','outline','calendar');
  let filters=members?'':(hub?'<div class="datebox">'+btn(icon('left'),'prev')+'<input type="date" aria-label="汇报日期" value="'+day+'" id="f-day" min="1901-01-01" max="9998-12-31">'+btn(icon('right'),'next')+btn(kind==='daily'?'今天':'本周','today')+'</div>':'<div class="datebox"><input type="date" id="f-from" aria-label="开始日期" value="'+from+'">至<input type="date" id="f-to" aria-label="结束日期" value="'+to+'"></div>')+
  select('user','筛选成员',[['','全体成员'],...snapshot.members.map(x=>[x.id,x.name+(x.active?'':'（停用）')])],person)+
- select('flag','筛选状态',[['','全部状态'],['yes','已提交'],...(hub?[['no','未提交']]:[]),...(kind==='daily'?states.slice(1).map((s,i)=>[i+1,s]):[['done','已复盘'],['wait','待复盘']])],flag);
+ select('flag','筛选状态',[['','全部状态'],['yes','已写'],...(hub?[['no','未写']]:[]),...(kind==='daily'?states.slice(1).map((s,i)=>[i+1,s]):[['done','已复盘'],['wait','待复盘']])],flag);
  $('center').innerHTML='<div class="toolbar">'+header+'<div class="actions">'+actions+'</div></div><div class="filter">'+filters+'<input type="search" id="search" placeholder="'+(members?'搜索姓名、部门、账号':'搜索姓名或汇报内容')+'" aria-label="关键词" value="'+esc(keyword)+'">'+btn('重置','reset')+'<div class="summary" id="summary"></div></div><div class="entries" id="list"></div><div id="bottom"></div>';
  if(hub){document.querySelector('[data-act=prev]').ariaLabel='上一'+(kind==='daily'?'天':'周');document.querySelector('[data-act=next]').ariaLabel='下一'+(kind==='daily'?'天':'周')}
  $('search').oninput=e=>{keyword=e.target.value;limit=30;listRows()};
@@ -97,7 +97,7 @@ function listRows(){
   let visible=snapshot.members.filter(u=>match([u.name,u.dept,u.email].join(' ')));total=visible.length;
   content=header(['成员 / 部门','登录账号','权限','状态','操作'],'memberline')+visible.slice(0,limit).map(u=>'<div class="line memberline">'+who(u)+'<div>'+esc(u.email)+'</div><div>'+roleNames[u.role]+'</div><div>'+marked(u.active?'已启用':'已停用',u.active)+'</div><div class="rowbtn">'+btn('管理','member:'+u.id,'')+'</div></div>').join('');
   $('summary').textContent='共 '+total+' 位成员';
-  $('bottom').innerHTML='<p class="sheet-note">'+(snapshot.memberUrl?'进入账号管理可新增成员、重置密码、调整权限和停用账号。':'员工可查看已提交的团队汇报，只能修改自己的记录。汇报管理员可以修改、删除全部已提交的汇报。只有主管理员能管理账号。')+'</p>'
+  $('bottom').innerHTML='<p class="sheet-note">'+(snapshot.memberUrl?'进入账号管理可新增成员、重置密码、调整权限和停用账号。':'员工可查看团队工作汇报，只能修改自己的记录。汇报管理员可以修改、删除全部汇报。只有主管理员能管理账号。')+'</p>'
  }else{
   const when=kind==='daily'?day:monday(day);
   let rows=snapshot.rows.filter(r=>r.kind===kind&&(hub?r.day===when:(!from||add(r.day,kind==='weekly'?4:0)>=from)&&(!to||r.day<=to)));
@@ -106,7 +106,7 @@ function listRows(){
    for(const u of snapshot.members)if(u.active&&!present.has(u.id))rows.push({uid:u.id,kind,day:when,data:{}});
   }
   const counted=rows.filter(r=>!person||person===r.uid),n=counted.filter(r=>r.id).length;
-  $('summary').innerHTML=hub?'<span>已提交 <b>'+n+'</b> / '+counted.length+'</span><div class="bar"><span style="width:'+Math.round(100*n/(counted.length||1))+'%"></span></div>':'';
+  $('summary').innerHTML=hub?'<span>已填写 <b>'+n+'</b> / '+counted.length+'</span><div class="bar"><span style="width:'+Math.round(100*n/(counted.length||1))+'%"></span></div>':'';
   rows=counted.filter(r=>{
    const u=users[r.uid],d=r.data;
    if(!u||!match([u.name,u.dept,...Object.values(d)].join(' ')))return false;
@@ -116,12 +116,12 @@ function listRows(){
   exportRows=rows;
   total=rows.length;
   if(!hub)$('summary').textContent='共 '+total+' 条';
-  content=header(['成员 / 部门',kind==='daily'?'汇报日期':'工作周','工作内容','提交状态','操作'])+rows.slice(0,limit).map(r=>{
+  content=header(['成员 / 部门',kind==='daily'?'汇报日期':'工作周','工作内容','填写状态','操作'])+rows.slice(0,limit).map(r=>{
    const u=users[r.uid],d=r.data,brief=d.planned_work||d.review0||days.map((_,i)=>d['plan'+i]).find(Boolean)||'';
    let buttons=r.id?btn('查看','view:'+r.id,'')+((admin||u.id===me.id)?btn('编辑','edit:'+r.id,''):'')+btn('导出','word:'+r.id,''):u.id===me.id&&(kind==='weekly'||when<=today)?btn('去填写','fill',''):'<span class="muted">—</span>';
-   return '<div class="line">'+who(u)+'<div>'+esc(r.day)+(kind==='weekly'?'<small>至 '+add(r.day,4)+'</small>':'')+'</div><div class="cut">'+esc(brief||'—')+(r.id?'<small>'+esc(kind==='daily'?states[d.state]:d.reviewDone?'已复盘':'待复盘')+'</small>':'')+'</div><div>'+marked(r.id?'已提交':'未提交',!!r.id)+'</div><div class="rowbtn">'+buttons+'</div></div>'
+   return '<div class="line">'+who(u)+'<div>'+esc(r.day)+(kind==='weekly'?'<small>至 '+add(r.day,4)+'</small>':'')+'</div><div class="cut">'+esc(brief||'—')+(r.id?'<small>'+esc(kind==='daily'?states[d.state]:d.reviewDone?'已复盘':'待复盘')+'</small>':'')+'</div><div>'+marked(r.id?'已写':'未写',!!r.id)+'</div><div class="rowbtn">'+buttons+'</div></div>'
   }).join('');
-  $('bottom').innerHTML='<p class="sheet-note">'+(admin?'可在汇报详情中修改或删除记录。个人草稿仅本人可见。':'你可以查看团队已提交的汇报，编辑和删除自己的记录。')+'</p>';
+  $('bottom').innerHTML='<p class="sheet-note">'+(admin?'可在汇报详情中修改或删除记录。内容保存后团队即可看到。':'你可以查看团队的工作汇报，编辑和删除自己的记录。')+'</p>';
   if(owner&&snapshot.members.length===1&&hub)$('bottom').innerHTML+=btn('添加团队成员','add','link','team');
  }
  $('list').innerHTML=content+(total?'':'<div class="empty">'+icon('history')+'<p>'+(from&&to&&from>to?'开始日期不能晚于结束日期':'没有符合条件的记录')+'</p>'+btn('清除筛选','reset')+'</div>');
@@ -170,14 +170,14 @@ function reportForm(r,edit){
   html+=days.map((s,i)=>'<details '+(!i?'open':'')+'><summary>'+s+'　'+add(r.day,i)+'　'+(states[d['state'+i]]||'未设置')+'</summary><div class="two">'+['当天计划完成的工作','预期成果 / 交付物','是否遇到困难','实际完成情况'].map((l,j)=>entry(['plan','goal','issue','actual'][j]+i,l,d,edit)).join('')+stateField('state'+i,d,edit)+'</div></details>').join('');
   html+='<div class="two">'+entry('coord','本周需要协调的事项',d,edit)+entry('help','协助人、事项和时限',d,edit)+'</div><h3 class="section">周五复盘</h3>'+(edit?input('date','复盘日期',d.date,'date'):'<p>复盘日期　'+esc(d.date||'—')+'</p>')+questions.map((l,i)=>entry('review'+i,l,d,edit)).join('')
  }
- const buttons=(r.id&&can?btn('删除','delete:'+r.id,'red'):'')+(edit?btn('取消','close')+submitLabel(r.id?'保存修改':'提交日报'):btn('导出 Word','word:'+r.id,'outline','download')+(can?btn('编辑','edit:'+r.id,'primary','pen'):''));
+ const buttons=(r.id&&can?btn('删除','delete:'+r.id,'red'):'')+(edit?btn('取消','close')+submitLabel(r.id?'保存修改':'保存日报'):btn('导出 Word','word:'+r.id,'outline','download')+(can?btn('编辑','edit:'+r.id,'primary','pen'):''));
  dialog((!r.id?'填写':edit?'编辑':'查看')+typeName[r.kind],html,buttons,edit?v=>{
   const date=v.day||r.day;delete v.day;
   return api({action:'save',id:r.id,version:r.version,day:date,data:v}).then(()=>{if(!r.id){activePage='hub';kind='daily';day=date;flag=person=keyword=''}})
  }:null,weekly)
 }
 function removeReport(r){
- confirmBox.innerHTML='<h2>确认删除这份'+typeName[r.kind]+'？</h2><p>'+esc(users[r.uid].name)+'　'+reportTitle(r.kind,r.day)+'</p><p>删除后将从团队和个人的已提交记录中移除，无法撤销。</p><div class="err"></div><div class="footrow">'+btn('取消','cancel')+btn('确认删除','remove','primary danger')+'</div>';
+ confirmBox.innerHTML='<h2>确认删除这份'+typeName[r.kind]+'？</h2><p>'+esc(users[r.uid].name)+'　'+reportTitle(r.kind,r.day)+'</p><p>删除后将从团队和个人的记录中移除，无法撤销。</p><div class="err"></div><div class="footrow">'+btn('取消','cancel')+btn('确认删除','remove','primary danger')+'</div>';
  confirmBox.querySelector('[data-act=cancel]').onclick=()=>confirmBox.close();
  confirmBox.querySelector('[data-act=remove]').onclick=async e=>{
   e.target.disabled=true;
@@ -223,7 +223,7 @@ document.addEventListener('click',e=>{
  case 'edit':case 'view':reportForm(r,cmd==='edit');break;
  case 'word':word(r);break;
  case 'delete':removeReport(r);break;
- case 'guide':dialog('工作台使用说明','<p>点击「写日报」记录当天工作，点击「每周计划」填写五天安排和周五复盘。历史记录支持跨日期查询和导出 Word。</p><p>管理员可以查看和编辑成员已提交的汇报，在详情页删除记录。尚未提交的个人周计划草稿不会出现在列表中。</p>',btn('知道了','close','primary'));break;
+ case 'guide':dialog('工作台使用说明','<p>点击「写日报」记录当天工作，点击「每周计划」填写五天安排和周五复盘。历史记录支持跨日期查询和导出 Word。</p><p>管理员可以查看和编辑成员的工作汇报，在详情页删除记录。内容保存后即对团队可见。</p>',btn('知道了','close','primary'));break;
  case 'identity':dialog('我的账号','<p>'+esc(me.name)+'　'+roleNames[me.role]+'</p><p>'+esc(me.dept)+'</p>',(owner?btn('管理账号','member:'+me.id):'')+(snapshot.dashboard?btn('原工作台','dashboard'):'')+btn('关闭','close','primary'));break;
  case 'dashboard':location.href=snapshot.dashboard;break;
  }
@@ -232,10 +232,10 @@ document.addEventListener('DOMContentLoaded',()=>loadDashboard().catch(e=>{$('su
 function csvExport(){
  if(!exportRows.length)return toast('当前筛选范围内没有记录');
  const isDay=kind==='daily';
- const head=['姓名','部门','日期','提交状态',...(isDay?['完成状态',...Object.values(labels)]:['周五','需要协调的事项','协助人和时限',...questions,...days.flatMap(day=>['计划','交付物','困难','实际情况','完成状态'].map(t=>day+t))])];
+ const head=['姓名','部门','日期','填写状态',...(isDay?['完成状态',...Object.values(labels)]:['周五','需要协调的事项','协助人和时限',...questions,...days.flatMap(day=>['计划','交付物','困难','实际情况','完成状态'].map(t=>day+t))])];
  const data=exportRows.map(r=>{
   const d=r.data,u=users[r.uid];
-  return [u.name,u.dept,r.day,r.id?'已提交':'未提交',...(isDay?[states[d.state],d.planned_work,d.expected_result,d.tomorrow_plan,d.difficulty]:[add(r.day,4),d.coord,d.help,...questions.map((_,i)=>d['review'+i]),...days.flatMap((_,i)=>[d['plan'+i],d['goal'+i],d['issue'+i],d['actual'+i],states[d['state'+i]]])])]
+  return [u.name,u.dept,r.day,r.id?'已写':'未写',...(isDay?[states[d.state],d.planned_work,d.expected_result,d.tomorrow_plan,d.difficulty]:[add(r.day,4),d.coord,d.help,...questions.map((_,i)=>d['review'+i]),...days.flatMap((_,i)=>[d['plan'+i],d['goal'+i],d['issue'+i],d['actual'+i],states[d['state'+i]]])])]
  });
  const quote=v=>{const s=String(v??'');return '"'+(/^\s*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'};
  const a=document.createElement('a');

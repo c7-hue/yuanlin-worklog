@@ -46,14 +46,37 @@ class WorkspaceTests(TestCase):
         self.assertEqual(browser.post(self.url, payload, content_type="application/json",
                                       HTTP_X_CSRFTOKEN=csrf).status_code, 200)
 
-    def test_private_draft_and_owner(self):
+    def test_autosave_publishes_to_the_team(self):
         self.assertEqual(self.send(user=self.other.pk).status_code, 200)
-        self.assertFalse(WeeklyReport.objects.exists())
-        self.assertEqual(WeeklyDraft.objects.get().user, self.user)
+        report = WeeklyReport.objects.get()
+        self.assertEqual(report.user, self.user)
+        # Fully shared after autosave: no residual private copy remains.
+        self.assertFalse(WeeklyDraft.objects.exists())
         self.assertEqual(self.client.get(self.url).json()["records"][str(self.week)]["plan0"], "确认外壳尺寸")
         self.client.force_login(self.other)
+        page = self.client.get(reverse("team_weekly"))
+        self.assertContains(page, "确认外壳尺寸")
+        self.assertContains(page, "硬件同事周三前确认")
+        self.assertContains(page, "未公开的风险")
         self.assertEqual(self.client.get(self.url).json()["records"], {})
-        self.assertNotContains(self.client.get(reverse("team_weekly")), "确认外壳尺寸")
+
+    def test_future_week_review_stays_private_until_the_week(self):
+        future = self.week + timedelta(days=7)
+        response = self.send(week=future)
+        self.assertEqual(response.status_code, 200)
+        report = WeeklyReport.objects.get(week_start=future)
+        # Plans are shared immediately; review notes for a future week stay private.
+        self.assertEqual(report.day_plans.get(weekday=0).planned_work, "确认外壳尺寸")
+        self.assertEqual(report.week_summary, "")
+        self.assertEqual(report.risks, "")
+        self.assertIsNone(report.review_date)
+        draft = WeeklyDraft.objects.get(week_start=future)
+        self.assertEqual(draft.payload["review2"], "未公开的风险")
+        self.assertFalse(response.json()["reviewDone"])
+        self.client.force_login(self.other)
+        page = self.client.get(reverse("team_weekly"), {"week": str(future)})
+        self.assertContains(page, "确认外壳尺寸")
+        self.assertNotContains(page, "未公开的风险")
 
     def test_publish_in_two_steps(self):
         self.assertTrue(self.send("plan").json()["planDone"])

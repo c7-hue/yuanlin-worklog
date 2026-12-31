@@ -8,12 +8,12 @@
 <link rel="icon" href="{% static 'reports/company-logo.png' %}">
 <link rel="stylesheet" href="{% static 'weekly/style.css' %}">
 <link rel="stylesheet" href="{% static 'weekly/navigation.css' %}?v=20261229-2">
-<link rel="stylesheet" href="{% static 'reports/assistant.css' %}">
+<link rel="stylesheet" href="{% static 'reports/assistant.css' %}?v=20261230-1">
 <script defer src="{% static 'weekly/word-template.js' %}"></script>
 <script defer src="{% static 'weekly/export.js' %}"></script>
 <script defer src="{% static 'weekly/adapter.js' %}"></script>
 <script defer src="{% static 'weekly/app.js' %}"></script>
-<script defer src="{% static 'reports/assistant.js' %}?v=20261229-2"></script>
+<script defer src="{% static 'reports/assistant.js' %}?v=20261230-1"></script>
 </head>
 <body data-endpoint="{% url 'weekly_workspace' %}" data-start="{{ selected_week|date:'Y-m-d' }}">
 <div hidden>{% csrf_token %}</div>
@@ -25,7 +25,7 @@
 <div class="scenery" aria-hidden="true"></div>
 <main class="wrap">
 <section class="intro">
-<div><h1 id="title">每周工作计划</h1><span id="badge">草稿</span></div>
+<div><h1 id="title">每周工作计划</h1><span id="badge">自动保存 · 团队可见</span></div>
 <div id="weekbar">
 <button aria-label="上一周" id="prev"><i data-icon="left"></i></button>
 <button id="range" aria-label="选择工作周"><i data-icon="calendar"></i><span id="rangeText"></span><i data-icon="down"></i></button>
@@ -36,7 +36,7 @@
 <section class="paper" id="paper">
 <div class="toolbar">
 <div class="switch"><button id="plan" class="active"><i data-icon="clip"></i>周一计划</button><button id="review"><i data-icon="book"></i>周五复盘</button></div>
-<div class="actions"><span id="saved" aria-live="polite"></span><button class="outline" id="export"><i data-icon="download"></i>导出 Word</button><button class="primary" id="submit"><i data-icon="send"></i><span>提交计划</span></button></div>
+<div class="actions"><span id="saved" aria-live="polite"></span><button class="outline" id="export"><i data-icon="download"></i>导出 Word</button></div>
 </div>
 <div id="area"></div>
 <noscript>此页面需要 JavaScript。<a href="?classic=1">使用基础周报表单</a></noscript>

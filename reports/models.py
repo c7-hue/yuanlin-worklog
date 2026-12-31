@@ -53,7 +53,7 @@ class DailyReport(models.Model):
 
     def clean(self):
         if self.report_date and self.report_date > timezone.localdate():
-            raise ValidationError({"report_date": "不能提交未来日期的日报。"})
+            raise ValidationError({"report_date": "不能填写未来日期的日报。"})
 
     def __str__(self) -> str:
         return f"{self.user.name} · {self.report_date:%Y-%m-%d}"
@@ -98,7 +98,7 @@ class WeeklyReport(models.Model):
         today = timezone.localdate()
         current_week = today - timedelta(days=today.weekday())
         if self.week_start > current_week:
-            raise ValidationError({"week_start": "不能提交未来周的周报。"})
+            raise ValidationError({"week_start": "不能填写未来周的周报。"})
 
     def __str__(self) -> str:
         return f"{self.user.name} · {self.week_start:%Y-%m-%d} 周"
@@ -155,7 +155,7 @@ class WeeklyDayPlan(models.Model):
 
 
 class WeeklyDraft(models.Model):
-    """Private working copy. Team reports only read the published tables."""
+    """Residual private copy (e.g. future-week review notes). Autosaves publish to the team tables."""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="weekly_drafts")
     week_start = models.DateField()
     payload = models.JSONField(default=dict)

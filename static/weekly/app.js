@@ -43,22 +43,20 @@ function modal(title,html,ok,run){
  m.querySelector('form').onsubmit=e=>{e.preventDefault();if(run){let next=run();if(next===false)return;m.close();if(typeof next==='function')next()}else m.close()};
  m.showModal();
 }
-function persist(action='draft'){
+function persist(){
  doc.name=who;doc.updated=new Date().toISOString();records[week]=doc;
  const key=week,row=doc;
  saved('保存中…');
- remote.save(key,row,action,(result,message)=>{
+ remote.save(key,row,'draft',(result,message)=>{
    if(!result){
      failed=true;
-     if(action!=='draft')row[action+'Done']=false;
      if(key===week){saved('保存失败');syncBadge()}
      toast(message);return
    }
    failed=false;
    row.planDone=result.planDone;row.reviewDone=result.reviewDone;
-   if(key===week){saved('已保存');syncBadge()}
-   if(historyOpen)showHistory();
-   if(action!=='draft')toast('已提交至团队周报')
+   if(key===week){saved('已保存 · 团队可见');syncBadge()}
+   if(historyOpen)showHistory()
  });
 }
 function change(key,value){
@@ -70,8 +68,7 @@ function change(key,value){
 }
 function syncBadge(){
  let done=doc[phase+'Done'];
- $('badge').textContent=done?'已提交':'草稿';$('badge').classList.toggle('done',!!done);
- $('submit').innerHTML=done?icon('check')+'已提交':icon('send')+'提交'+(phase==='plan'?'计划':'复盘');$('submit').disabled=!!done;
+ $('badge').textContent=done?'已保存 · 团队可见':'未保存';$('badge').classList.toggle('done',!!done);
 }
 function resize(t){if(!t.offsetWidth)return;t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px'}
 const stretch=()=>document.querySelectorAll('td textarea').forEach(resize);
@@ -113,7 +110,7 @@ function render(){
 }
 function openWeek(s,p=phase){
  week=monday(s);phase=p;doc=records[week]||{};$('team').search='?week='+week;showIdentity();
- saved(failed?'保存失败':records[week]?'已保存':'自动保存');
+ saved(failed?'保存失败':records[week]?'已保存 · 团队可见':'自动保存 · 团队可见');
  render()
 }
 
@@ -123,7 +120,7 @@ function showHistory(){
  let weeks=Object.keys(records).sort().reverse();
  $('history').innerHTML=weeks.length?weeks.map(w=>{
  let r=records[w];
- return '<div class="record"><div><strong>'+period(w)+'</strong><p>'+esc(r.name||'未填写姓名')+'　计划'+(r.planDone?'已提交':'草稿')+' · 复盘'+(r.reviewDone?'已提交':'草稿')+'</p></div><button class="outline" data-w="'+w+'" data-p="plan">查看计划</button><button class="outline" data-w="'+w+'" data-p="review">查看复盘</button></div>'
+ return '<div class="record"><div><strong>'+period(w)+'</strong><p>'+esc(r.name||'未填写姓名')+'　计划'+(r.planDone?'已保存':'未保存')+' · 复盘'+(r.reviewDone?'已保存':'未保存')+'</p></div><button class="outline" data-w="'+w+'" data-p="plan">查看计划</button><button class="outline" data-w="'+w+'" data-p="review">查看复盘</button></div>'
  }).join(''):'<div class="empty"><p>还没有保存的工作计划</p><button class="primary" id="start">填写本周计划</button></div>';
  if($('start'))$('start').onclick=()=>openWeek(today,'plan');
  $('history').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>openWeek(b.dataset.w,b.dataset.p))
@@ -134,25 +131,12 @@ $('area').oninput=e=>{
  if(t.closest('td')&&t.tagName==='TEXTAREA')resize(t);
  change(k,t.value)
 }
-$('guide').onclick=()=>modal('填写说明','<p><b>周一计划</b>　逐日填写工作、预期成果和困难。涉及协作时，写明协助人和期望时间。</p><p><b>周五复盘</b>　逐日补充实际情况，更新状态，记录本周成果、原因、风险、所需支持和下周优先事项。</p><p>'+'记录保存至当前登录账号。提交后团队可以查看对应部分。'+'修改已提交的内容后可以重新提交。导出 Word 包含计划和复盘。</p>','知道了');
+$('guide').onclick=()=>modal('填写说明','<p><b>周一计划</b>　逐日填写工作、预期成果和困难。涉及协作时，写明协助人和期望时间。</p><p><b>周五复盘</b>　逐日补充实际情况，更新状态，记录本周成果、原因、风险、所需支持和下周优先事项。</p><p>'+'内容自动保存至当前登录账号，保存后团队即可看到。导出 Word 包含计划和复盘。</p>','知道了');
 
 $('prev').onclick=()=>openWeek(add(week,-7));$('next').onclick=()=>openWeek(add(week,7));$('now').onclick=()=>openWeek(today);
 $('range').onclick=()=>modal('选择工作周','<label class="field">选择该周任意一天<input type="date" min="1901-01-01" max="9998-12-31" id="pick" required value="'+week+'"></label>','确定',()=>()=>openWeek($('pick').value));
 $('plan').onclick=()=>{phase='plan';render()};$('review').onclick=()=>{phase='review';render()};
 $('home').onclick=()=>openWeek(week,'plan');$('archives').onclick=showHistory;
-function submit(){
-
- const plan=phase==='plan',action=plan?'计划':'复盘';
- if(!days.some((_,i)=>doc[(plan?'plan':'review')+i]?.trim())){
- toast(plan?'请先填写至少一天的工作安排':'请先填写本周复盘内容');$('area').querySelector('[data-key="'+(plan?'plan':'review')+'0"]').focus();return
- }
- if(!plan&&!$('date').value){$('date').reportValidity();return}
- modal('提交'+action,'<p><b>'+esc(who)+'</b>　'+period(week)+'</p><p>'+'提交后，团队成员可以看到本次'+action+'及每日状态。另一页未提交的草稿仍仅自己可见。'+'</p>','确认提交',()=>()=>{
- if(!plan)doc.date=$('date').value;persist(phase);$('submit').disabled=true;$('submit').textContent='提交中…';
-
- })
-}
-$('submit').onclick=submit;
 $('export').onclick=()=>{try{downloadWord(doc,week,who)}catch{toast('导出失败，请重试')}};
 window.addEventListener('resize',stretch);
 async function init(){

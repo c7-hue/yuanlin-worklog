@@ -151,7 +151,7 @@ class AssistantReadDataTests(TestCase):
         context = team_context(message)
 
         self.assertTrue(should_include_team(message))
-        self.assertIn("今天尚未提交日报", context)
+        self.assertIn("今天尚未填写日报", context)
         self.assertIn("细化原型图并核对 PCB 尺寸", context)
         self.assertIn("计划，不代表已完成", context)
         self.assertIn("原型图和尺寸清单", context)

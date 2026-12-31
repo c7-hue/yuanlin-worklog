@@ -20,6 +20,6 @@
         <div class="tip-card"><span class="tip-number">03</span><h3>及时提出阻塞</h3><p>明确需要谁提供什么支持，让问题更早被解决。</p></div>
     </aside>
 </div>
-{% if not report %}<script defer src="{% static 'reports/daily-form.js' %}"></script><script defer src="{% static 'reports/form-draft.js' %}"></script>{% endif %}
+<script defer src="{% static 'reports/daily-form.js' %}"></script>{% if not report %}<script defer src="{% static 'reports/form-draft.js' %}"></script>{% endif %}
 {% endblock %}
 

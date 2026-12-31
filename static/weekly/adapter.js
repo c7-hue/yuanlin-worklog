@@ -9,7 +9,7 @@ window.weeklyAdapter=(()=>{
    Object.assign(versions,data.versions);
    return data
  }
- // Serialise writes for a week. An explicit submission always keeps its own snapshot.
+ // Serialise writes for a week; autosaves are published to the team on save.
  async function send(key){
    if(busy.has(key))return;
    const queue=jobs.get(key);

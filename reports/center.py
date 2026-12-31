@@ -1,4 +1,4 @@
-"""The reporting centre reads submitted records only, never private draft fields."""
+"""The reporting centre reads the saved team records, never residual private draft fields."""
 import json
 from datetime import date
 
@@ -95,7 +95,7 @@ def weekly_save(obj, data, draft):
     if not has_plan and not has_review:
         raise WorkspaceError('请保留至少一项工作计划或复盘内容。')
     if has_review and obj.week_start > timezone.localdate():
-        raise WorkspaceError('未来工作周暂不能提交复盘。')
+        raise WorkspaceError('未来工作周暂不能填写复盘。')
     submit(obj, values, 'plan')
     submit(obj, values, 'review')
     if not has_review:

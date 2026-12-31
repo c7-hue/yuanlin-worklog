@@ -20,6 +20,7 @@
   const data=await r.json();if(!r.ok)throw Error(data.message||'操作失败');return data
  }
  window.renderBudget=async()=>{
+  if(isBoss())connectSocket();
   const seq=++generation;
   const selected=shoppingParam();
   if(filters.some(([value])=>value===selected)){
@@ -175,11 +176,38 @@
   confirmBox.querySelector('.outline').onclick=()=>confirmBox.close();
   confirmBox.querySelector('.primary').onclick=async e=>{
    e.target.disabled=true;
-   try{await request({action,id:r.id,note});confirmBox.close();drawer.close();toast(statusText(action));await window.renderBudget()}
+   try{await request({action,id:r.id,note});selfActionAt=Date.now();confirmBox.close();drawer.close();toast(statusText(action));await window.renderBudget()}
    catch(err){e.target.disabled=false;confirmBox.querySelector('.err').textContent=err.message}
   };confirmBox.showModal()
  }
  const statusText=k=>'采购申请'+states[k];
+ let socket=null,retries=0,wsTimer=null,wsDenied=false,selfActionAt=0;
+ function scheduleReconnect(){
+  clearTimeout(wsTimer);
+  wsTimer=setTimeout(connectSocket,Math.min(30000,3000*2**retries++))
+ }
+ function connectSocket(){
+  if(!isBoss()||wsDenied)return;
+  if(socket&&(socket.readyState===WebSocket.OPEN||socket.readyState===WebSocket.CONNECTING))return;
+  const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/purchases/';
+  try{socket=new WebSocket(url)}catch{return scheduleReconnect()}
+  socket.onopen=()=>{retries=0};
+  socket.onclose=e=>{
+   socket=null;
+   if(e.code===4403){wsDenied=true;return}
+   scheduleReconnect()
+  };
+  socket.onerror=()=>{if(socket)socket.close()};
+  socket.onmessage=e=>{
+   let msg;try{msg=JSON.parse(e.data)}catch{return}
+   if(!msg||msg.type!=='purchase_changed')return;
+   if(Date.now()-selfActionAt>2500)toast('有新采购申请，列表已自动更新');
+   if(activePage==='budget')window.renderBudget()
+  }
+ }
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&isBoss()&&(!socket||socket.readyState===WebSocket.CLOSED))connectSocket()
+ });
  document.addEventListener('click',e=>{
   const button=e.target.closest('[data-budget]');if(!button||activePage!=='budget')return;
   const [act,k]=button.dataset.budget.split(':');

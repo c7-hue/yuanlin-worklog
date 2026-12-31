@@ -1,7 +1,10 @@
 """Employee purchase requests and one-time decisions by the principal administrator."""
 import json
+import logging
 from datetime import date, timedelta
 
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import JsonResponse
@@ -10,7 +13,24 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from .center import role
+from .consumers import GROUP_NAME
 from .models import PurchaseRequest
+
+logger = logging.getLogger(__name__)
+
+
+def notify_purchase_changed():
+    """向老板端的 WebSocket 分组广播最新待审批数量；推送失败不影响主流程。"""
+    try:
+        layer = get_channel_layer()
+        if layer is None:
+            return
+        pending = PurchaseRequest.objects.filter(status="pending").count()
+        async_to_sync(layer.group_send)(
+            GROUP_NAME, {"type": "purchase_changed", "pending": pending}
+        )
+    except Exception:
+        logger.exception("采购变更推送失败")
 
 
 def serialize(row):
@@ -66,6 +86,7 @@ def validated_detail(data):
 def submit(user, data):
     detail, total = validated_detail(data)
     record = PurchaseRequest.objects.create(applicant=user, detail=detail, cents=total)
+    notify_purchase_changed()
     return JsonResponse({"id": str(record.pk)}, status=201)
 
 
@@ -89,6 +110,7 @@ def update(user, data):
         record.reviewed = None
         record.note = ""
         record.save()
+    notify_purchase_changed()
     return JsonResponse({"id": str(record.pk)})
 
 
@@ -108,6 +130,7 @@ def decide(user, data):
     ).update(status=action, reviewer=user, reviewed=timezone.now(), note=note)
     if not changed:
         return JsonResponse({"message": "申请已处理或不可审批，请刷新列表。"}, status=409)
+    notify_purchase_changed()
     return JsonResponse({"ok": True})
 
 
@@ -117,6 +140,10 @@ def decide(user, data):
 def api(request):
     owner = role(request.user) == "owner"
     if request.method == "GET":
+        # 轻量计数(老板端自动刷新轮询用):只回待审批数量,不拉全量记录
+        if request.GET.get("count"):
+            pending = PurchaseRequest.objects.filter(status="pending").count()
+            return JsonResponse({"pending": pending})
         records = PurchaseRequest.objects.select_related("applicant", "reviewer")
         return JsonResponse([serialize(row) for row in records], safe=False)
     try:

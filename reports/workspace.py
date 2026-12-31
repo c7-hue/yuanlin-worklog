@@ -1,4 +1,4 @@
-"""An employee's private weekly workspace and explicit, section-by-section submission."""
+"""An employee's weekly workspace: every autosave is published to the team."""
 import json
 from datetime import date, timedelta
 
@@ -52,7 +52,7 @@ def version(report, draft):
 
 
 def set_submission_flags(data, current):
-    """Only a published section with matching fields counts as submitted."""
+    """A section counts as shared when the published values match the content."""
     for part, keys in (("plan", PLAN_SECTION), ("review", REVIEW_SECTION)):
         data[part + "Done"] = bool(
             current.get(part + "Done")
@@ -95,7 +95,7 @@ def clean(raw, monday, action):
     data["date"] = date.fromisoformat(raw.get("date") or (monday + timedelta(days=4)).isoformat()).isoformat()
     today = timezone.localdate()
     if action == "review" and monday > today:
-        raise WorkspaceError("未来工作周可保存草稿，暂不能提交复盘")
+        raise WorkspaceError("未来工作周暂不能填写复盘")
     if action != "draft" and not any(data[f"{action}{i}"].strip() for i in range(5)):
         raise WorkspaceError("请先填写工作内容")
     return data
@@ -229,15 +229,29 @@ def workspace(request):
         draft = WeeklyDraft.objects.select_for_update().filter(user=user, week_start=week).first()
         if body.get("version", "|") != version(report, draft):
             return JsonResponse({"message": "另一窗口已更新，请导出当前内容后刷新。"}, status=409)
+        before = published(report) if report else {}
+        report = report or WeeklyReport(user=user, week_start=week)
         if action != "draft":
-            report = report or WeeklyReport(user=user, week_start=week)
+            # Legacy explicit publish, kept for older clients; autosave publishes too.
             submit(report, data, action)
-        old = published(report) if report else {}
-        set_submission_flags(data, old)
+        else:
+            # Autosave publishes immediately: saved content is visible to the team.
+            submit(report, data, "plan")
+            if week <= timezone.localdate():
+                submit(report, data, "review")
+                if not any(data[f"review{i}"].strip() for i in range(5)):
+                    report.review_date = None
+                    report.save(update_fields=["review_date"])
+        current = published(report)
+        set_submission_flags(data, current)
         draft, _ = WeeklyDraft.objects.update_or_create(
             user=user, week_start=week, defaults={"payload": data}
         )
         if action == "draft":
+            # Drop the private copy once everything is shared; keep only values
+            # that stay private (e.g. review notes for a future week).
+            merge_draft(draft, before, current)
+            draft = WeeklyDraft.objects.filter(user=user, week_start=week).first()
             sync_draft_to_daily(user, week, data)
     return JsonResponse({"version": version(report, draft), "planDone": data["planDone"],
                          "reviewDone": data["reviewDone"]})

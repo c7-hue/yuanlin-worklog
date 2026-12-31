@@ -157,19 +157,20 @@ textarea.form-control { min-height: 96px; resize: vertical; line-height: 1.75; }
 .tip-card h3 { position: relative; margin-bottom: 6px; font-size: .88rem; }
 .tip-card p { position: relative; color: #607786; font-size: .77rem; }
 .weekly-form-layout { grid-template-columns: minmax(0, 1fr) 340px; }
-.account-layout { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(0, 1.2fr); gap: 22px; align-items: start; }
-.profile-card, .password-card { min-width: 0; padding: 27px; }
+.account-layout { display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.account-side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.profile-card, .password-card, .bind-card { min-width: 0; padding: 28px; }
 .profile-card { text-align: center; }
-.profile-avatar { display: grid; width: 72px; height: 72px; margin: 0 auto 15px; place-items: center; color: #117d77; background: var(--teal-soft); border-radius: 50%; font-size: 1.65rem; font-weight: 650; }
+.profile-avatar { display: grid; width: 88px; height: 88px; margin: 0 auto 14px; place-items: center; color: #fff; background: var(--navy); border-radius: 50%; font-size: 2rem; font-weight: 650; box-shadow: 0 8px 20px rgba(23,59,82,.22); }
 .profile-card h2 { color: var(--navy); }
-.profile-card > .muted { margin-top: 5px; font-size: .82rem; }
-.profile-list { margin-top: 24px; text-align: left; }
-.profile-list > div { display: flex; justify-content: space-between; gap: 18px; padding: 12px 0; border-top: 1px solid var(--line); font-size: .82rem; }
-.profile-form { margin-top: 22px; text-align: left; }
+.role-badge { display: inline-block; margin-top: 8px; padding: 3px 14px; color: var(--teal); background: var(--teal-soft); border-radius: 999px; font-size: .75rem; font-weight: 650; }
+.profile-list { margin-top: 22px; text-align: left; }
+.profile-list > div { display: flex; justify-content: space-between; gap: 18px; padding: 12px 4px; border-bottom: 1px dashed var(--line); font-size: .85rem; }
+.profile-list > div:last-child { border-bottom: 0; }
+.profile-form { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); text-align: left; }
 .profile-list dt { color: var(--muted); }
-.profile-list dd { overflow-wrap: anywhere; text-align: right; }
-.password-tip { margin-bottom: 22px; font-size: .82rem; }
-.bind-card { grid-column: 1 / -1; padding: 27px; }
+.profile-list dd { overflow-wrap: anywhere; text-align: right; font-weight: 600; }
+.form-tip { margin-bottom: 20px; padding: 12px 14px; color: #41586a; background: #f0f7f6; border-left: 3px solid var(--teal); border-radius: 8px; font-size: .84rem; line-height: 1.65; }
 .shopping-table { overflow: hidden; }
 .shopping-row { display: grid; grid-template-columns: 1.5fr .65fr .4fr .7fr .65fr .8fr .65fr 1.15fr; gap: 12px; align-items: center; padding: 16px 20px; border-top: 1px solid var(--line); font-size: .82rem; }
 .shopping-row.shopping-head { color: #fff; background: var(--navy); border-top: 0; font-size: .78rem; }
@@ -308,6 +309,9 @@ input, textarea, select { max-width: 100%; }
 .password-toggle { position: absolute; top: 50%; right: 8px; display: grid; width: 32px; height: 32px; padding: 5px; place-items: center; color: #607786; background: transparent; border: 0; border-radius: 6px; transform: translateY(-50%); }
 .password-toggle:hover, .password-toggle.active { color: var(--teal); background: #eef7f6; }
 .password-toggle svg { width: 19px; height: 19px; }
+/* 关掉 Edge 浏览器原生自带的密码显示按钮,只保留网站自己的 password-toggle(避免双眼睛) */
+input::-ms-reveal,
+input::-ms-clear { display: none; }
 .errorlist { margin-top: 8px; padding: 10px 12px 10px 28px; color: var(--danger); background: #fff4f4; border: 1px solid #efcece; border-radius: 8px; font-size: .82rem; }
 .errorlist li + li { margin-top: 4px; }
 

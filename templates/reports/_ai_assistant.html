@@ -8,6 +8,10 @@
         <header class="ai-header">
             <img src="{% static 'reports/assistant-mascot.png' %}" alt="">
             <div><strong>远聆</strong><small>远聆创新科技 · AI 小助手</small></div>
+            <button type="button" id="ai-clear-history" aria-label="清除历史">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                <span>清除历史</span>
+            </button>
             <button type="button" id="ai-close" aria-label="关闭远聆">×</button>
         </header>
         <div class="ai-welcome">
@@ -30,6 +34,19 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
             </button>
         </form>
-        <p class="ai-footnote">内容由 AI 生成，请核对事实后再提交</p>
+        <p class="ai-footnote">内容由 AI 生成，请核对事实后再保存</p>
+        <div id="ai-confirm-overlay" class="ai-confirm-overlay" role="alertdialog" aria-labelledby="ai-confirm-title" hidden>
+            <div class="ai-confirm-card">
+                <div class="ai-confirm-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                </div>
+                <strong id="ai-confirm-title">清空全部聊天记录？</strong>
+                <p>删除后无法恢复。此操作只影响这台设备上的记录，不影响平台里的工作内容。</p>
+                <div class="ai-confirm-actions">
+                    <button type="button" id="ai-confirm-cancel" class="ai-confirm-btn ai-confirm-btn--ghost">取消</button>
+                    <button type="button" id="ai-confirm-ok" class="ai-confirm-btn ai-confirm-btn--danger">清空</button>
+                </div>
+            </div>
+        </div>
     </section>
 </div>
