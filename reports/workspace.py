@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from .assignments import apply_week, task_lines
 from .models import DailyReport, User, WeeklyDayPlan, WeeklyDraft, WeeklyReport
 
 
@@ -185,8 +186,10 @@ def workspace(request):
                 next_plan_by_week.setdefault(next_monday, []).append(
                     (next_date.weekday(), item.tomorrow_plan)
                 )
+        assignments = task_lines(user.pk, date.min, date.max)
+        weeks = {day - timedelta(days=day.weekday()) for day in assignments}
         records, versions = {}, {}
-        for week in reports.keys() | drafts.keys() | daily_by_week.keys() | next_plan_by_week.keys():
+        for week in weeks | reports.keys() | drafts.keys() | daily_by_week.keys() | next_plan_by_week.keys():
             r, d = reports.get(week), drafts.get(week)
             key = week.isoformat()
             current = published(r) if r else {}
@@ -204,6 +207,7 @@ def workspace(request):
                     )
                 for weekday, plan in next_plan_by_week.get(week, []):
                     values[f"plan{weekday}"] = plan
+            apply_week(values, week, assignments)
             values.setdefault("date", (week + timedelta(days=4)).isoformat())
             set_submission_flags(values, current)
             records[key] = {**values, "name": user.name}
@@ -229,6 +233,7 @@ def workspace(request):
         draft = WeeklyDraft.objects.select_for_update().filter(user=user, week_start=week).first()
         if body.get("version", "|") != version(report, draft):
             return JsonResponse({"message": "另一窗口已更新，请导出当前内容后刷新。"}, status=409)
+        apply_week(data, week, task_lines(user.pk, week, week + timedelta(days=4)))
         if action != "draft":
             report = report or WeeklyReport(user=user, week_start=week)
             submit(report, data, action)

@@ -7,4 +7,4 @@ class ReportsConfig(AppConfig):
     verbose_name = '工作汇报'
 
     def ready(self):
-        from . import signals  # noqa: F401
+        from . import assignments, signals  # noqa: F401

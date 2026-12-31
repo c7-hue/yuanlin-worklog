@@ -292,6 +292,8 @@ class EmployeeInvitation(models.Model):
 
 
 class Milestone(models.Model):
+    assignees = models.ManyToManyField(User, blank=True, related_name="assigned_milestones", verbose_name="负责人")
+
     class Status(models.TextChoices):
         PLANNED = "planned", "计划中"
         ACTIVE = "active", "进行中"

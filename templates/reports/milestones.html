@@ -11,7 +11,7 @@
         <h1>{% if item %}编辑{% else %}新增{% endif %}里程碑</h1>
         {{ form.non_field_errors }}
         {% for field in form %}
-            <div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+            <div>{{ field.label_tag }}{% if field.help_text %}<p class="field-help">{{ field.help_text }}</p>{% endif %}{{ field }}{{ field.errors }}</div>
         {% endfor %}
         <div class="ms-row">
             <a class="button button-secondary" href="{% url 'milestones' %}">取消</a>
@@ -51,6 +51,12 @@
                 </div>
                 <h3>{{ entry.title }}</h3>
                 {% if entry.details %}<p>{{ entry.details|linebreaksbr }}</p>{% endif %}
+                {% if entry.assignees.all %}
+                <p class="ms-members">负责人 · {% for member in entry.assignees.all %}{{ member.job_title }} {{ member.name }}{% if not forloop.last %}、{% endif %}{% endfor %}</p>
+                {% if user in entry.assignees.all %}
+                <p><a href="{% if entry.daily_id %}{% url 'daily_edit' entry.daily_id %}{% else %}{% url 'daily_create' %}?date={{ entry.date|date:'Y-m-d' }}{% endif %}">查看当天日报</a>　<a href="{% url 'weekly_create' %}?week={{ entry.date|date:'Y-m-d' }}">查看当周计划</a></p>
+                {% endif %}
+                {% endif %}
                 {% if entry.creator %}<small>{{ entry.creator.name }} 创建</small>{% endif %}
             </article>
         </div>
