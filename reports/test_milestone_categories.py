@@ -104,6 +104,12 @@ class CategoryTests(TestCase):
         self.client.force_login(self.manager)
         self.assertNotIn("测试任务", str(self.client.get(reverse("weekly_workspace")).json()))
 
+    def revoke(self, member, scope):
+        url = reverse("milestone_create") + "?sections=1"
+        rows = self.client.get(url).context["rows"]
+        grant = next(key for user, grants in rows if user == member for field, _, key in grants if field == scope)
+        return self.client.post(url, dict(member=member.pk, action="revoke", scope=scope, grant=grant))
+
     def test_cto_grant_replace_revoke(self):
         url = reverse("milestone_import")
         cto = User.objects.create_user("tech", job_title="CTO")
@@ -132,7 +138,7 @@ class CategoryTests(TestCase):
         self.assertEqual(self.upload("company", self.manager).status_code, 403)
         self.assertEqual(self.upload("hardware", self.owner).status_code, 302)
         self.client.force_login(self.owner)
-        self.client.post(url, dict(grant, account=""))
+        self.revoke(self.manager, "cto")
         self.client.force_login(self.manager)
         self.assertEqual(self.upload("hardware", self.owner).status_code, 200)
 
@@ -162,7 +168,7 @@ class CategoryTests(TestCase):
         for action in ("edit", "delete"):
             self.assertEqual(self.client.post(reverse("milestone_"+action, args=[item.pk]), data).status_code, 403)
         self.client.force_login(self.owner)
-        self.client.post(settings, dict(grant, section="none"))
+        self.revoke(self.engineer, "sections")
         self.client.force_login(self.engineer)
         self.assertEqual(self.client.post(create, data).status_code, 403)
         self.assertEqual(item.assignees.get(), self.engineer)
@@ -208,3 +214,21 @@ class CategoryTests(TestCase):
                 self.assertLess(html.index("2026 年"), html.index("2027 年"))
         pending = self.client.get(url, {"pending": "1"})
         self.assertEqual([entry.title for entry in pending.context["items"]], ["待定甲", "待定乙"])
+
+    def test_revoke_only_selected_grant(self):
+        settings = reverse("milestone_create") + "?sections=1"
+        self.client.force_login(self.owner)
+        self.client.post(settings, dict(member=self.manager.pk, section="hardware"))
+        self.client.post(reverse("milestone_import"), dict(action="set_cto", account=self.manager.pk))
+        page = self.client.get(settings)
+        self.assertContains(page, "确认取消授权", count=2)
+        self.assertNotContains(page, "取消板块授权")
+        self.client.force_login(self.manager)
+        self.assertEqual(self.client.post(settings, dict(action="revoke", member=self.manager.pk, scope="cto")).status_code, 403)
+        self.client.force_login(self.owner)
+        self.revoke(self.manager, "cto")
+        self.assertEqual(self.manager.groups.count(), 2)
+        self.assertTrue(self.manager.groups.filter(name="汇报管理员").exists())
+        self.revoke(self.manager, "sections")
+        self.assertEqual(self.manager.groups.count(), 1)
+        self.assertNotContains(self.client.get(settings), "确认取消授权")

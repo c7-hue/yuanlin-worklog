@@ -49,7 +49,7 @@ class SectionForm(forms.Form):
                                     .exclude(is_superuser=True, is_staff=True).order_by("username"))
     section = forms.ChoiceField(label="负责板块", choices=[
         ("", "请选择"), ("software", "软件"), ("hardware", "硬件"),
-        ("both", "软件和硬件"), ("none", "取消板块授权"),
+        ("both", "软件和硬件"),
     ])
 
     def __init__(self, *args, **kwargs):
@@ -68,16 +68,37 @@ class SectionForm(forms.Form):
 
 def section_settings(request):
     form = SectionForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and request.POST.get("action") == "revoke":
+        target = request.POST.get("member", "")
+        scope = request.POST.get("scope")
+        if not target.isdecimal() or len(target) > 18 or scope not in ("cto", "sections"):
+            raise PermissionDenied
+        member = get_object_or_404(form.fields["member"].queryset.select_for_update(), pk=int(target))
+        names = [CTO_GROUP] if scope == "cto" else list(SECTIONS.values())
+        groups = list(member.groups.filter(name__in=names))
+        current = ",".join(sorted(str(g.pk) for g in groups))
+        if not current or current != request.POST.get("grant"):
+            messages.warning(request, "授权已变更，请重新核对当前分配。")
+        else:
+            member.groups.remove(*groups)
+            label = "CTO" if scope == "cto" else "板块"
+            messages.success(request, f"已取消 {member.name} 的{label}授权，已有任务已保留。")
+        return redirect(reverse("milestone_create") + "?sections=1#assignments")
     if form.is_valid():
         form.save()
         messages.success(request, "已更新成员负责板块。")
         return redirect(reverse("milestone_create") + "?sections=1")
     rows = []
     for member in form.fields["member"].queryset.prefetch_related("groups"):
-        names = {g.name for g in member.groups.all()}
-        label = "CTO · 软件和硬件" if CTO_GROUP in names else "、".join(
-            key.label for key, name in SECTIONS.items() if name in names)
-        rows.append((member, label or "未分配"))
+        groups = {g.name: str(g.pk) for g in member.groups.all()}
+        areas = "、".join(key.label for key, name in SECTIONS.items() if name in groups)
+        grants = []
+        if CTO_GROUP in groups:
+            grants.append(("cto", "CTO · 软件和硬件", groups[CTO_GROUP]))
+        if areas:
+            ids = ",".join(sorted(groups[name] for name in SECTIONS.values() if name in groups))
+            grants.append(("sections", areas, ids))
+        rows.append((member, grants))
     return render(request, "reports/milestones.html", {"section_form": form, "rows": rows})
 
 
@@ -300,7 +321,7 @@ def complete(request, pk):
 
 class CTOForm(forms.Form):
     account = forms.ModelChoiceField(
-        label="CTO 账号", required=False, empty_label="不授权（撤销现有授权）",
+        label="CTO 账号", required=True, empty_label="请选择 CTO 账号",
         queryset=User.objects.filter(is_active=True).exclude(is_superuser=True, is_staff=True),
     )
 
@@ -364,8 +385,8 @@ def import_software(request):
             group, _ = Group.objects.get_or_create(name=CTO_GROUP)
             group = Group.objects.select_for_update().get(pk=group.pk)
             account = cto_form.cleaned_data["account"]
-            group.user_set.set([account] if account else [])
-            messages.success(request, f"已授权 {account.username} 代为导入软件和硬件任务。" if account else "已撤销 CTO 代导入权限。")
+            group.user_set.set([account])
+            messages.success(request, f"已授权 {account.username} 代为导入软件和硬件任务。")
             return redirect(reverse("milestone_import") + "?category=" + category)
         args = ()
     may_assign = owner or request.user.groups.filter(name=CTO_GROUP).exists()

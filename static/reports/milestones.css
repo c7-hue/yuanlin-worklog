@@ -89,3 +89,19 @@
     .ms-actions .ms-row { padding-right: 48px; }
     .ms-actions .button { font-size: .86rem; padding-inline: 10px; }
 }
+#assignments { scroll-margin-top: 110px; }
+.ms-assignment { display:grid; grid-template-columns: 1fr 1.3fr; align-items:start; gap:12px; padding:8px 0; }
+.ms-assignment > span { line-height:38px; }
+.ms-grants { display:grid; gap:8px; text-align:right; }
+.ms-grant summary { display:flex; align-items:center; justify-content:flex-end; gap:16px; cursor:pointer; list-style:none; }
+.ms-grant summary::-webkit-details-marker { display:none; }
+.ms-grant summary span { flex:none; padding:8px 12px; color:#ac3939; border:1px solid #efcaca; border-radius:9px; font-size:.85rem; }
+.ms-grant[open] summary span, .ms-grant summary:hover span { background:#fff1f1; }
+.ms-grant form { margin-top:10px; padding:14px; border-radius:12px; background:#fff6f4; text-align:left; font-size:.9rem; line-height:1.6; }
+.ms-grant form p { margin:0 0 12px; }
+.ms-grant input[type=hidden] { display:none; }
+@media(max-width:650px){
+ .ms-assignment { grid-template-columns:minmax(0,1fr); border-top:1px solid var(--line); gap:4px; }
+ .ms-grant summary { justify-content:space-between; }
+ .ms-grant .ms-row { justify-content:flex-start; }
+}

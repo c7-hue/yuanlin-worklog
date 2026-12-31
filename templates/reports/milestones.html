@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}创业里程碑{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'reports/milestones.css' %}?v=8">
+{% block extra_head %}<link rel="stylesheet" href="{% static 'reports/milestones.css' %}?v=82">
 {% if importing or review %}<script defer src="{% static 'reports/task-import.js' %}"></script>{% endif %}{% endblock %}
 {% block content %}
 <div class="milestones">
@@ -16,9 +16,31 @@
         {% for field in section_form %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
         <button class="button button-primary">保存分配</button>
     </form>
-    <section class="panel ms-form">
+    <section class="panel ms-form" id="assignments">
         <h2>当前分配</h2>
-        {% for member, areas in rows %}<div class="ms-row"><span>{{ member.name }}（{{ member.username }}）</span><strong>{{ areas }}</strong></div>{% empty %}暂无可分配成员{% endfor %}
+        {% for member, grants in rows %}
+        <div class="ms-assignment">
+            <span>{{ member.name }}（{{ member.username }}）</span>
+            <div class="ms-grants">
+            {% for scope, label, grant in grants %}
+                <details class="ms-grant">
+                    <summary><strong>{{ label }}</strong><span>取消授权</span></summary>
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="revoke">
+                        <input type="hidden" name="member" value="{{ member.pk }}">
+                        <input type="hidden" name="scope" value="{{ scope }}">
+                        <input type="hidden" name="grant" value="{{ grant }}">
+                        <p>确认取消 {{ member.name }}（{{ member.username }}）的「{{ label }}」授权吗？</p>
+                        <p>{% if scope == 'cto' %}将失去代他人创建和导入任务的权限。单独分配的板块保留。{% else %}将移除此项板块分配，其他授权保留。{% endif %}已有任务不变。</p>
+                        <div class="ms-row"><a class="button button-secondary" href="?sections=1">返回</a>
+                        <button type="submit" class="button button-danger">确认取消授权</button></div>
+                    </form>
+                </details>
+            {% empty %}<strong>未分配</strong>{% endfor %}
+            </div>
+        </div>
+        {% empty %}暂无可分配成员{% endfor %}
     </section>
 {% elif confirm_item %}
     <form class="panel ms-form ms-confirm" method="post" action="{% url 'milestone_complete' confirm_item.pk %}">
@@ -97,7 +119,7 @@
             {% csrf_token %}
             <input type="hidden" name="action" value="set_cto">
             <input type="hidden" name="category" value="{{ category }}">
-            <p>仅限一个账号，可为所有成员导入软件和硬件任务，也可为对应板块的成员新增里程碑。更换账号会撤销原授权，不授予公司发展任务的导入权限。</p>
+            <p>仅限一个账号，可为所有成员导入软件和硬件任务，也可为对应板块的成员新增里程碑。更换账号会撤销原授权，不授予公司发展任务的导入权限。<a href="{% url 'milestone_create' %}?sections=1#assignments">前往当前分配取消授权</a></p>
             <div>{{ cto_form.account.label_tag }}{{ cto_form.account }}{{ cto_form.account.errors }}</div>
             <button class="button button-primary" type="submit">保存授权</button>
         </form>
