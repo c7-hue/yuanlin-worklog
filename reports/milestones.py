@@ -32,7 +32,81 @@ class Members(forms.ModelMultipleChoiceField):
         return f"{user.job_title or '成员'} · {user.name}（{user.username}）"
 
 
+# Reuse V5's administrator-assigned CTO account, never the editable profile title.
+CTO_GROUP = "里程碑 CTO 代导入"
+SECTIONS = {Category.SOFTWARE: "里程碑负责板块·软件", Category.HARDWARE: "里程碑负责板块·硬件"}
+
+
+def creation_sections(user):
+    if role(user) == "owner":
+        return Category.values
+    groups = set(user.groups.values_list("name", flat=True))
+    return [key for key, name in SECTIONS.items() if CTO_GROUP in groups or name in groups]
+
+
+class SectionForm(forms.Form):
+    member = forms.ModelChoiceField(label="成员", queryset=User.objects.filter(is_active=True)
+                                    .exclude(is_superuser=True, is_staff=True).order_by("username"))
+    section = forms.ChoiceField(label="负责板块", choices=[
+        ("", "请选择"), ("software", "软件"), ("hardware", "硬件"),
+        ("both", "软件和硬件"), ("none", "取消板块授权"),
+    ])
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["member"].label_from_instance = lambda u: f"{u.name}（{u.username}）"
+
+    def save(self):
+        member = User.objects.select_for_update().get(pk=self.cleaned_data["member"].pk)
+        for key, name in SECTIONS.items():
+            group, _ = Group.objects.get_or_create(name=name)
+            if self.cleaned_data["section"] in (key, "both"):
+                member.groups.add(group)
+            else:
+                member.groups.remove(group)
+
+
+def section_settings(request):
+    form = SectionForm(request.POST if request.method == "POST" else None)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "已更新成员负责板块。")
+        return redirect(reverse("milestone_create") + "?sections=1")
+    rows = []
+    for member in form.fields["member"].queryset.prefetch_related("groups"):
+        names = {g.name for g in member.groups.all()}
+        label = "CTO · 软件和硬件" if CTO_GROUP in names else "、".join(
+            key.label for key, name in SECTIONS.items() if name in names)
+        rows.append((member, label or "未分配"))
+    return render(request, "reports/milestones.html", {"section_form": form, "rows": rows})
+
+
 class MilestoneForm(forms.ModelForm):
+    def restrict_creation(self, user, sections):
+        category = self.fields["category"]
+        category.choices = [(k, v) for k, v in Category.choices if k in sections]
+        category.required = True
+        category.help_text = ""
+        self.fields["status"].choices = [(k, v) for k, v in Milestone.Status.choices if k != Milestone.Status.DONE]
+        field = self.fields["assignees"]
+        if user.groups.filter(name=CTO_GROUP).exists():
+            self.cto_id = user.pk
+            field.required = True
+            field.queryset = field.queryset.filter(Q(pk=user.pk) | Q(groups__name__in=list(SECTIONS.values()))).distinct().prefetch_related("groups")
+            field.help_text = "选择自己或对应板块成员，可多选。缺少成员时请主管理员在「负责板块」中分配。"
+            def label(u):
+                names = {g.name for g in u.groups.all()}
+                areas = "、".join(k.label for k, n in SECTIONS.items() if n in names)
+                return f"{'本人' if u.pk == user.pk else areas} · {u.name}（{u.username}）"
+            field.label_from_instance = label
+        else:
+            self.self_id = user.pk
+            field.queryset = field.queryset.filter(pk=user.pk)
+            field.label = "负责人"
+            field.help_text = "自动指定为你本人。"
+            field.disabled = True
+            self.initial["assignees"] = [user.pk]
+
     assignees = Members(
         queryset=User.objects.filter(is_active=True).order_by("job_title", "username"),
         required=False, widget=forms.CheckboxSelectMultiple, label="负责人（可多选）",
@@ -49,6 +123,15 @@ class MilestoneForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        if hasattr(self, "self_id") and any(
+            value != str(self.self_id) for value in self.data.getlist("assignees")
+        ):
+            self.add_error("assignees", "仅可为本人创建里程碑。")
+        if hasattr(self, "cto_id") and data.get("category") in SECTIONS:
+            group = SECTIONS[data["category"]]
+            if any(u.pk != self.cto_id and group not in {g.name for g in u.groups.all()}
+                   for u in data.get("assignees") or []):
+                self.add_error("assignees", "请选择与当前板块匹配的负责人。")
         day = data.get("date")
         if day and not 1901 <= day.year <= 9998:
             self.add_error("date", "请选择有效的计划日期。")
@@ -97,6 +180,7 @@ def timeline(request):
         items = items.filter(status=status)
     else:
         status = ""
+    sections = creation_sections(request.user)
     today = timezone.localdate()
     for entry in items:
         entry.days = schedule(entry.date, entry.completed_on) if entry.assignees.all() and entry.category != Category.COMPANY else []
@@ -110,6 +194,7 @@ def timeline(request):
         entry.daily_id = daily_ids.get(entry.link_day)
     return render(request, "reports/milestones.html", {
         "items": items, "status": status, "choices": Milestone.Status.choices,
+        "can_create": bool(sections), "create_category": category if category in sections else next(iter(sections), ""),
         "can_manage": role(request.user) == "owner", "can_view_company": can_view_company,
         "import_category": category if category and (category != Category.COMPANY or role(request.user) == "owner") else Category.SOFTWARE,
         "category": category, "pending": pending, "pending_count": pending_count,
@@ -121,14 +206,22 @@ def timeline(request):
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
 def edit(request, pk=None):
-    if role(request.user) != "owner":
+    owner = role(request.user) == "owner"
+    if request.GET.get("sections") == "1":
+        if not owner or pk is not None:
+            raise PermissionDenied
+        return section_settings(request)
+    sections = creation_sections(request.user)
+    if not sections or (pk is not None and not owner):
         raise PermissionDenied
     item = get_object_or_404(Milestone.objects.select_for_update(), pk=pk) if pk is not None else None
     previous = affected(item) if request.method == "POST" else set()
-    initial = {}
-    if not item and request.GET.get("category") in Category.values:
+    initial = {} if item else {"category": sections[0]}
+    if not item and request.GET.get("category") in sections:
         initial["category"] = request.GET["category"]
     form = MilestoneForm(request.POST if request.method == "POST" else None, instance=item, initial=initial)
+    if not owner:
+        form.restrict_creation(request.user, sections)
     if form.is_valid():
         if item is None:
             form.instance.creator = request.user
@@ -203,7 +296,6 @@ def complete(request, pk):
     return redirect("milestones")
 
 
-CTO_GROUP = "里程碑 CTO 代导入"
 
 
 class CTOForm(forms.Form):

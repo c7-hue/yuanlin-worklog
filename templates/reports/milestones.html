@@ -4,7 +4,20 @@
 {% block extra_head %}<link rel="stylesheet" href="{% static 'reports/milestones.css' %}">{% endblock %}
 {% block content %}
 <div class="milestones">
-{% if confirm_item %}
+{% if section_form %}
+    <a href="{% url 'milestones' %}">← 返回创业里程碑</a>
+    <form class="panel ms-form" method="post">
+        {% csrf_token %}
+        <h1>负责板块</h1>
+        <div class="ms-note">成员只能为自己创建所选板块的里程碑。更换板块不影响已有任务和导入权限。CTO 在「导入任务」中单独授权，可为两个板块的成员创建任务。</div>
+        {% for field in section_form %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+        <button class="button button-primary">保存分配</button>
+    </form>
+    <section class="panel ms-form">
+        <h2>当前分配</h2>
+        {% for member, areas in rows %}<div class="ms-row"><span>{{ member.name }}（{{ member.username }}）</span><strong>{{ areas }}</strong></div>{% empty %}暂无可分配成员{% endfor %}
+    </section>
+{% elif confirm_item %}
     <form class="panel ms-form ms-confirm" method="post" action="{% url 'milestone_complete' confirm_item.pk %}">
         {% csrf_token %}
         <input type="hidden" name="token" value="{{ token }}">
@@ -62,7 +75,7 @@
             {% csrf_token %}
             <input type="hidden" name="action" value="set_cto">
             <input type="hidden" name="category" value="{{ category }}">
-            <p>仅限一个账号，可为所有成员导入软件和硬件任务。更换账号会撤销原授权，不授予公司发展任务的导入权限。</p>
+            <p>仅限一个账号，可为所有成员导入软件和硬件任务，也可为对应板块的成员新增里程碑。更换账号会撤销原授权，不授予公司发展任务的导入权限。</p>
             <div>{{ cto_form.account.label_tag }}{{ cto_form.account }}{{ cto_form.account.errors }}</div>
             <button class="button button-primary" type="submit">保存授权</button>
         </form>
@@ -83,7 +96,8 @@
         <div><div class="eyebrow">团队历程</div><h1>创业里程碑</h1></div>
         <div class="ms-row">
             <a class="button button-secondary" href="{% url 'milestone_import' %}?category={{ import_category }}">导入任务</a>
-            {% if can_manage %}<a class="button button-primary" href="{% url 'milestone_create' %}?category={{ category }}">＋ 新增里程碑</a>{% endif %}
+            {% if can_manage %}<a class="button button-secondary" href="{% url 'milestone_create' %}?sections=1">负责板块</a>{% endif %}
+            {% if can_create %}<a class="button button-primary" href="{% url 'milestone_create' %}?category={{ create_category }}">＋ 新增里程碑</a>{% endif %}
         </div>
     </header>
     <nav class="ms-tabs" aria-label="按类别查看">
