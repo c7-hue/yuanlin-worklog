@@ -19,8 +19,8 @@ class NavigationTests(TestCase):
             "每周计划",
             "团队日报",
             "团队周报",
-            "历史记录",
             "创业里程碑",
+            "历史记录",
             "个人中心",
             "退出",
         )
@@ -32,6 +32,9 @@ class NavigationTests(TestCase):
                     response = self.client.get(path)
                     for label in labels:
                         self.assertContains(response, label)
+                    nav = response.content.decode().split("<nav ", 1)[1].split("</nav>", 1)[0]
+                    positions = [nav.index(label) for label in ("团队周报", "创业里程碑", "历史记录", "个人中心")]
+                    self.assertEqual(positions, sorted(positions))
 
     def test_admin_navigation_is_only_shown_to_administrators(self):
         self.client.force_login(self.employee)

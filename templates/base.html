@@ -29,8 +29,8 @@
             <a class="nav-link {% if 'weekly_create' == request.resolver_match.url_name or 'weekly_edit' == request.resolver_match.url_name %}active{% endif %}" href="{% url 'weekly_create' %}">每周计划</a>
             <a class="nav-link {% if request.resolver_match.url_name == 'team_daily' %}active{% endif %}" href="{% url 'team_daily' %}">团队日报</a>
             <a class="nav-link {% if request.resolver_match.url_name == 'team_weekly' %}active{% endif %}" href="{% url 'team_weekly' %}">团队周报</a>
-            <a class="nav-link {% if request.resolver_match.url_name == 'history' %}active{% endif %}" href="{% url 'history' %}">历史记录</a>
             <a class="nav-link {% if request.resolver_match.url_name == 'milestones' %}active{% endif %}" href="{% url 'milestones' %}">创业里程碑</a>
+            <a class="nav-link {% if request.resolver_match.url_name == 'history' %}active{% endif %}" href="{% url 'history' %}">历史记录</a>
             <a class="nav-link {% if request.resolver_match.url_name == 'account' %}active{% endif %}" href="{% url 'account' %}">个人中心</a>
             {% if user.is_superuser %}<a class="nav-link {% if request.resolver_match.url_name == 'invitations' %}active{% endif %}" href="{% url 'invitations' %}">邀请管理</a>{% endif %}
         </nav>
