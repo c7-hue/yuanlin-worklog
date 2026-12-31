@@ -176,6 +176,8 @@ def timeline(request):
     items = items.filter(date__isnull=pending)
     if pending:
         items = items.order_by("pk")
+    else:
+        items = items.order_by("date", "pk")
     if not pending and status in Milestone.Status.values:
         items = items.filter(status=status)
     else:

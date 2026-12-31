@@ -179,3 +179,24 @@ class CategoryTests(TestCase):
         self.client.force_login(hw)
         self.assertEqual(self.client.post(create,data).status_code,302)
         self.assertEqual(hw.assigned_milestones.count(),2)
+
+    def test_timeline_earliest_deadline_first(self):
+        self.client.force_login(self.engineer)
+        for title, deadline in [
+            ("平台管理", date(2027, 1, 23)), ("数据洞察", date(2027, 1, 20)),
+            ("设备总览", date(2027, 1, 13)), ("设备联调", date(2027, 1, 13)),
+            ("年末评审", date(2026, 12, 31)), ("待定甲", None), ("待定乙", None),
+        ]:
+            Milestone.objects.create(title=title, date=deadline, category="software")
+        url = reverse("milestones")
+        expected = ["年末评审", "设备总览", "设备联调", "数据洞察", "平台管理"]
+        for filters in ({}, {"category": "software"}, {"status": "planned"}):
+            with self.subTest(filters=filters):
+                page = self.client.get(url, filters)
+                self.assertEqual([entry.title for entry in page.context["items"]], expected)
+                html = page.content.decode()
+                positions = [html.index(f"<h3>{title}</h3>") for title in expected]
+                self.assertEqual(positions, sorted(positions))
+                self.assertLess(html.index("2026 年"), html.index("2027 年"))
+        pending = self.client.get(url, {"pending": "1"})
+        self.assertEqual([entry.title for entry in pending.context["items"]], ["待定甲", "待定乙"])
