@@ -55,3 +55,37 @@
 .ms-filter { background: white; padding: 6px; border-radius: 16px; }
 .ms-form .ms-import-tabs { margin-top: 0; }
 .ms-form .ms-note { margin: 0; line-height: 1.75; }
+.ms-step, .ms-review-name, .ms-pick span, .ms-pick small, .ms-help p, .ms-skipped, .ms-candidate small {
+    color: #536d79; font-size: .86rem; line-height: 1.65;
+}
+.ms-upload, .ms-review, .ms-candidate, .ms-form > *, .ms-edit > * { min-width: 0; overflow-wrap: anywhere; }
+.ms-upload a, .ms-help summary, .ms-candidate summary, .ms-selection { color: var(--teal); font-size: .9rem; cursor: pointer; }
+.ms-pick { position: relative; display: grid; justify-items: center; gap: 6px; padding: 24px 12px; margin: 10px 0;
+    background: #f5fbfa; border: 1.5px dashed #75b6ae; border-radius: 14px; text-align: center; color: var(--teal); cursor: pointer; }
+.ms-pick:hover, .ms-pick:focus-within { background: #ebf9f7; outline: 2px solid var(--teal); }
+.ms-form .ms-pick input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
+.ms-review input[type=hidden] { display:none; }
+.ms-review input[type=checkbox] { display:inline-block; flex:none; width:18px; height:18px; margin:0; accent-color:var(--teal); }
+.ms-review label:has(input[type=checkbox]) { display:flex; align-items:center; gap:8px; cursor:pointer; }
+.ms-candidate { display: grid; gap: 12px; border: 1px solid #d8e5e6; border-radius: 14px; padding: 16px; }
+.ms-candidate:not(:has([data-choose]:checked)), .ms-skipped { background: #f6f9fa; }
+.ms-skipped { padding: 12px; border-radius: 10px; }
+.ms-choose { font-weight: 650; }
+.ms-edit { display: grid; grid-template-columns: minmax(0,1fr) minmax(180px, 30%); gap: 12px; font-size: .9rem; }
+.ms-edit input, .ms-description textarea { box-sizing: border-box; min-width: 0; }
+.ms-badge { font-size: .8rem; background: var(--teal-soft); color: var(--teal); border-radius: 24px; padding: 4px 10px; }
+.ms-options { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: .9rem; }
+.ms-warning { color: #945408; font-size: .9rem; line-height: 1.6; }
+.ms-actions { position: sticky; bottom: 0; z-index: 2; padding: 12px 0; background: white; border-top: 1px solid var(--line); }
+@media(max-width:580px) {
+    .ms-edit { grid-template-columns: minmax(0,1fr); }
+    .ms-candidate { padding: 12px; }
+    .ms-actions .button { padding-inline: 12px; }
+}
+@media(max-width:1160px) {
+    .ms-actions .ms-row { justify-content: flex-start; padding-right: 94px; }
+}
+@media(max-width:580px) {
+    .ms-actions .ms-row { padding-right: 48px; }
+    .ms-actions .button { font-size: .86rem; padding-inline: 10px; }
+}

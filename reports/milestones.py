@@ -1,4 +1,3 @@
-import hashlib
 import secrets
 import time
 
@@ -17,7 +16,8 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from .center import role
 from .assignments import affected, refresh_assignments, schedule
-from .mindmap import parse_map
+from .task_import import ImportProblem, extract, preview, save_tasks
+from .task_reader import SUFFIXES
 from .models import Milestone, User
 
 Category = Milestone.Category
@@ -298,8 +298,6 @@ def complete(request, pk):
     return redirect("milestones")
 
 
-
-
 class CTOForm(forms.Form):
     account = forms.ModelChoiceField(
         label="CTO 账号", required=False, empty_label="不授权（撤销现有授权）",
@@ -314,14 +312,18 @@ class CTOForm(forms.Form):
 
 
 class ImportForm(forms.Form):
-    file = forms.FileField(label="思维导图 HTML 文件", widget=forms.FileInput(attrs={"accept": ".html"}))
-    year = forms.IntegerField(label="起始年份", min_value=1901, max_value=9997, initial=2026,
-                              help_text="以 12 月开头的导图中，1 月按下一年处理。")
-    engineer = forms.ModelChoiceField(label="负责人账号", queryset=User.objects.filter(is_active=True))
+    file = forms.FileField(label="任务文件", widget=forms.FileInput(
+        attrs={"accept": ",".join("." + ext for ext in SUFFIXES)}))
+    year = forms.IntegerField(label="起始年份", min_value=1901, max_value=9997,
+                              help_text="仅用于未写年份的日期。12 月后接 1 月时自动跨年。")
+    engineer = forms.ModelChoiceField(label="默认负责人", queryset=User.objects.filter(is_active=True),
+                                      required=False, empty_label="在预览中选择")
 
     def __init__(self, *args, category, user, may_assign, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["year"].initial = timezone.localdate().year
         field = self.fields["engineer"]
+        field.help_text = "优先匹配文件中的负责人，未填写时使用此账号。"
         field.label_from_instance = lambda u: f"{u.job_title or '成员'} · {u.name}（{u.username}）"
         if category == Category.COMPANY:
             field.queryset = field.queryset.filter(
@@ -337,12 +339,6 @@ class ImportForm(forms.Form):
             engineers = field.queryset.filter(job_title=title)
             if engineers.count() == 1:
                 field.initial = engineers.first()
-
-    def clean_file(self):
-        file = self.cleaned_data["file"]
-        if file.size > 1024 * 1024:
-            raise forms.ValidationError("文件大小不能超过 1 MB。")
-        return file
 
 
 @never_cache
@@ -374,35 +370,28 @@ def import_software(request):
         args = ()
     may_assign = owner or request.user.groups.filter(name=CTO_GROUP).exists()
     form = ImportForm(*args, category=category, user=request.user, may_assign=may_assign)
+    allowed = form.fields["engineer"].queryset
+    context = {"category": category, "category_label": Category(category).label}
+    if request.method == "POST" and request.POST.get("action") == "confirm":
+        try:
+            scheduled, pending, skipped = save_tasks(request, category, allowed)
+        except ImportProblem as error:
+            messages.error(request, str(error))
+            return redirect(reverse("milestone_import") + "?category=" + category)
+        messages.success(request, f"新增 {scheduled} 个{Category(category).label}里程碑、{pending} 项待添加任务，跳过 {skipped} 项重复任务。")
+        return redirect(reverse("milestones") + "?category=" + category + ("&pending=1" if pending and not scheduled else ""))
     if form.is_valid():
         try:
-            rows = parse_map(form.cleaned_data["file"].read(), form.cleaned_data["year"])
-        except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError, OverflowError):
-            form.add_error("file", "未识别到有效的导图快照，请检查文件结构、日期和节点长度。")
+            rows = extract(form.cleaned_data["file"], form.cleaned_data["year"])
+        except ImportProblem as error:
+            form.add_error("file", str(error))
         else:
-            scheduled = pending = 0
-            pairs = set()
-            for row in rows:
-                # Retain the source keys of previously imported software tasks.
-                if category != Category.SOFTWARE:
-                    identity = f"{category}:{row['source_key']}"
-                    row["source_key"] = hashlib.sha256(identity.encode()).hexdigest()
-                item, created = Milestone.objects.get_or_create(
-                    source_key=row["source_key"],
-                    defaults={**row, "creator": request.user, "category": category},
-                )
-                if not created:
-                    continue
-                item.assignees.add(form.cleaned_data["engineer"])
-                if item.date:
-                    scheduled += 1
-                    pairs.update(affected(item))
-                else:
-                    pending += 1
-            refresh_assignments(pairs)
-            messages.success(request, f"新增 {scheduled} 个{Category(category).label}里程碑、{pending} 组待添加任务，跳过 {len(rows)-scheduled-pending} 个已导入节点。")
-            return redirect(reverse("milestones") + "?category=" + category + ("&pending=1" if pending and not scheduled else ""))
+            default = form.cleaned_data["engineer"] if may_assign else request.user
+            cto_ids = set(allowed.filter(groups__name=CTO_GROUP).values_list("pk", flat=True))
+            data = preview(rows, request.user, category, list(allowed.order_by("username")), default, cto_ids)
+            return render(request, "reports/milestones.html", {
+                **context, **data, "filename": form.cleaned_data["file"].name,
+            })
     return render(request, "reports/milestones.html", {
-        "form": form, "importing": True, "category": category,
-        "category_label": Category(category).label, "import_choices": choices, "cto_form": cto_form,
+        **context, "form": form, "importing": True, "import_choices": choices, "cto_form": cto_form,
     })

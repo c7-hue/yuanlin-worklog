@@ -1,10 +1,13 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}创业里程碑{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'reports/milestones.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'reports/milestones.css' %}?v=8">
+{% if importing or review %}<script defer src="{% static 'reports/task-import.js' %}"></script>{% endif %}{% endblock %}
 {% block content %}
 <div class="milestones">
-{% if section_form %}
+{% if review %}
+    {% include "reports/_task_review.html" %}
+{% elif section_form %}
     <a href="{% url 'milestones' %}">← 返回创业里程碑</a>
     <form class="panel ms-form" method="post">
         {% csrf_token %}
@@ -47,7 +50,7 @@
     <form class="panel ms-form" method="post" enctype="multipart/form-data">
         {% csrf_token %}
         {% if importing %}
-        <h1>导入任务</h1>
+        <div class="ms-row"><h1>导入任务</h1><span class="ms-step">1 / 2　选择文件</span></div>
         <nav class="ms-tabs ms-import-tabs" aria-label="导入类别">
             {% for value,label in import_choices %}
             <a href="?category={{ value }}" {% if category == value %}aria-current="page"{% endif %}>{{ label }}</a>
@@ -55,17 +58,36 @@
         </nav>
         <input type="hidden" name="category" value="{{ category }}">
         <div class="ms-note">
-            有日期的节点将进入{{ category_label }}里程碑，未定日期的任务放入该类的「待添加任务」。同一类别内重复导入会跳过已有节点。
+            先预览，再确认。没有截止日的任务会放入「待添加任务」，重复项自动跳过。
             {% if category == 'company' %}<br>仅主管理员和汇报管理员可见，不同步到共享日报和周计划。{% endif %}
         </div>
         {% else %}<h1>{% if item %}编辑{% else %}新增{% endif %}里程碑</h1>{% endif %}
         {{ form.non_field_errors }}
         {% for field in form %}
+            {% if importing and field.name == "file" %}
+            <div class="ms-upload">
+                <div class="ms-row"><strong>任务文件</strong><a download="任务导入模板.csv" href="{% static 'reports/task-example.csv' %}">下载表格模板 ↓</a></div>
+                <label class="ms-pick" for="id_file">
+                    <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3M7 8l5-5 5 5M4 14v5a2 2 0 002 2h12a2 2 0 002-2v-5"/></svg>
+                    <strong data-filename>点击选择文件或拖放到这里</strong>
+                    <span>Word、Excel、文字版 PDF、PPTX、HTML 导图、CSV 等</span>
+                    <small>每次 1 个文件，最多 8 MB、300 项任务</small>
+                    {{ field }}
+                </label>
+                {{ field.errors }}
+                <details class="ms-help"><summary>识别规则与支持格式</summary>
+                    <p>表格建议包含「任务名称」「截止日期」「负责人」「备注」。多人用顿号分隔，账号比同名人员更容易匹配。表格使用公式时请先保存计算结果。</p>
+                    <p>正文每行写一项任务，例如「2027年1月13日 完成设备联调」。请在预览中检查日期和人选，未勾选的行不会导入。</p>
+                    <p>支持 DOCX、常见 DOC、XLSX、XLS、XLSM、CSV、TSV、TXT、MD、HTML、HTM、PPTX、ODT、ODS 和文字版 PDF。仅提取文字和可读取的单元格。图片、扫描件请先转文字，加密文件请先解密。</p>
+                </details>
+            </div>
+            {% else %}
             <div>{{ field.label_tag }}{% if field.help_text %}<p class="field-help">{{ field.help_text }}</p>{% endif %}{{ field }}{{ field.errors }}</div>
+            {% endif %}
         {% endfor %}
         <div class="ms-row">
             <a class="button button-secondary" href="{% url 'milestones' %}">取消</a>
-            <button class="button button-primary">{% if importing %}导入任务{% else %}保存{% endif %}</button>
+            <button class="button button-primary">{% if importing %}识别并预览 →{% else %}保存{% endif %}</button>
         </div>
     </form>
     {% if cto_form %}

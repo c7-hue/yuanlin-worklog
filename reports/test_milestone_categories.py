@@ -59,18 +59,26 @@ class CategoryTests(TestCase):
         body = json.dumps([[["演示", "项目"], groups, []]])
         for _ in range(2):
             file = SimpleUploadedFile("map.html", f'<script id="snapshot">{body}</script>'.encode())
-            response = self.client.post(reverse("milestone_import"),
-                                        dict(file=file, engineer=self.engineer.pk, year=2026))
+            response = self.import_and_confirm(dict(file=file, engineer=self.engineer.pk, year=2026))
             self.assertEqual(response.status_code, 302)
         items = self.engineer.assigned_milestones.all()
         self.assertEqual(items.count(), 3)
         self.assertIsNone(items.get(title="未定").date)
         self.assertEqual(items.get(title="第二项").date, date(2027, 1, 2))
 
+    def import_and_confirm(self, data):
+        url = reverse("milestone_import")
+        page = self.client.post(url, data)
+        if page.status_code != 200 or not page.context.get("review"):
+            return page
+        rows = [dict(index=i, **row) for i, row in enumerate(page.context["review"])]
+        return self.client.post(url, {"category": page.context["category"], "action": "confirm",
+                                     "token": page.context["token"], "rows": json.dumps(rows)})
+
     def upload(self, category, assignee):
         body = json.dumps([[["演示", "测试"], [["测试任务 12.30", "#abc", [["测试", []]]]], []]])
         file = SimpleUploadedFile("tasks.html", f'<script id="snapshot">{body}</script>'.encode())
-        return self.client.post(reverse("milestone_import"), {
+        return self.import_and_confirm({
             "file": file, "engineer": assignee.pk, "year": 2026, "category": category,
         })
 
