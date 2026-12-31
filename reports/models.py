@@ -289,3 +289,37 @@ class EmployeeInvitation(models.Model):
     def __str__(self):
         target = self.email or "通用注册邀请码"
         return f"{target} · {self.code}"
+
+
+class Milestone(models.Model):
+    class Category(models.TextChoices):
+        SOFTWARE = "software", "软件"
+        HARDWARE = "hardware", "硬件"
+        COMPANY = "company", "公司发展"
+
+    category = models.CharField("类别", max_length=12, choices=Category.choices, default=Category.SOFTWARE)
+    source_key = models.CharField(max_length=64, unique=True, null=True, editable=False)
+
+    assignees = models.ManyToManyField(User, blank=True, related_name="assigned_milestones", verbose_name="负责人")
+
+    class Status(models.TextChoices):
+        PLANNED = "planned", "计划中"
+        ACTIVE = "active", "进行中"
+        DONE = "done", "已达成"
+
+    completed_on = models.DateField("实际完成日期", null=True, blank=True)
+    completed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="confirmed_milestones")
+    title = models.CharField("里程碑名称", max_length=100)
+    date = models.DateField("截止日期", null=True, blank=True)
+    status = models.CharField("进度", max_length=10, choices=Status.choices, default=Status.PLANNED)
+    details = models.TextField("目标与成果", max_length=3000, blank=True)
+    creator = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="milestones")
+
+    class Meta:
+        ordering = ["-date", "-pk"]
+        verbose_name = verbose_name_plural = "创业里程碑"
+
+    def clean(self):
+        if self.status == self.Status.DONE and not self.completed_on and self.date and self.date > timezone.localdate():
+            raise ValidationError({"date": "已达成的里程碑请填写今天或之前的实际达成日期。"})

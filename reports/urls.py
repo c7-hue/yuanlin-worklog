@@ -1,9 +1,15 @@
 from django.urls import path
 
 from . import views, workspace, center, purchases, assistant, auth_views, invitations
-from . import shopping
+from . import milestones, shopping
 
 urlpatterns = [
+    path("milestones/", milestones.timeline, name="milestones"),
+    path("milestones/import/", milestones.import_software, name="milestone_import"),
+    path("milestones/new/", milestones.edit, name="milestone_create"),
+    path("milestones/<int:pk>/edit/", milestones.edit, name="milestone_edit"),
+    path("milestones/<int:pk>/complete/", milestones.complete, name="milestone_complete"),
+    path("milestones/<int:pk>/delete/", milestones.delete, name="milestone_delete"),
     path("center/purchases/", purchases.api, name="purchase_api"),
     path("center/", center.index, name="center"),
     path("center/data/", center.api, name="center_api"),

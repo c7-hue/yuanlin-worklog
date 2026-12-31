@@ -14,7 +14,14 @@ document.addEventListener("DOMContentLoaded", () => {
         if (saved) {
             fields.forEach((field) => {
                 if (Object.prototype.hasOwnProperty.call(saved, field.name)) {
-                    field.value = saved[field.name];
+                    if (field.name === "planned_work") {
+                        const marker = /【里程碑 #\d+ · [^】\r\n]*】/g;
+                        const tasks = field.value.match(marker) || [];
+                        const notes = saved[field.name].replace(marker, "").trimEnd();
+                        field.value = [notes, ...tasks].filter(Boolean).join("\n");
+                    } else {
+                        field.value = saved[field.name];
+                    }
                 }
             });
             form.dataset.draftRestored = "true";

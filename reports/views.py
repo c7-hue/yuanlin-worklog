@@ -15,6 +15,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from .auth_forms import EmailBindForm
 from .forms import AccountPasswordChangeForm, DailyReportForm, ProfileForm, WeeklyReportForm, build_day_formset
+from .assignments import plan_for
 from .models import DailyReport, User, WeeklyDayPlan, WeeklyDraft, WeeklyReport
 from .workspace import STATUS, merge_draft, published
 
@@ -209,6 +210,9 @@ def daily_edit(request, report_id=None):
                 initial["tomorrow_plan"] = next_day_plan.planned_work
         if draft and f"plan{next_date.weekday()}" in draft.payload:
             initial["tomorrow_plan"] = draft.payload[f"plan{next_date.weekday()}"]
+        initial["planned_work"] = plan_for(
+            request.user.pk, selected_date, initial.get("planned_work", report.planned_work)
+        )
         form = DailyReportForm(
             instance=report,
             initial=initial,
@@ -276,6 +280,11 @@ def weekly_edit(request, report_id=None):
             initial=None if report_id else {"week_start": current_week_start()},
         )
         day_formset = build_day_formset(report)
+        monday = report.week_start if report_id else current_week_start()
+        for index, day_form in enumerate(day_formset.forms):
+            day_form.initial["planned_work"] = plan_for(
+                request.user.pk, monday + timedelta(days=index), day_form.initial.get("planned_work", "")
+            )
 
     selected_week = current_week_start()
     if form.is_bound:

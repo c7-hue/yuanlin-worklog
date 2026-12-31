@@ -1,0 +1,57 @@
+.milestones { max-width: 860px; margin: auto; color: var(--navy); }
+.milestones h1 { margin: 0; font-size: clamp(1.25rem, 4vw, 1.8rem); }
+.milestones h2 { font-size: 1.1rem; margin: 14px 0; }
+.ms-row, .ms-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ms-row { justify-content: space-between; }
+.ms-filter { margin: 24px 0; gap: 4px; }
+.ms-filter a { padding: 8px 12px; border-radius: 24px; font-size: .85rem; }
+.ms-filter [aria-current] { background: var(--teal); color: white; }
+.ms-node { --accent: #526b83; --tint: #eef3f7; position: relative; padding: 0 0 18px 28px; border-left: 2px solid #c7dedf; margin-left: 7px; }
+.ms-node.active { --accent: #945408; --tint: #fff3da; }
+.ms-node.done { --accent: var(--teal); --tint: var(--teal-soft); }
+.ms-node::before { content: ""; position: absolute; left: -7px; top: 27px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px white; }
+.ms-node article, .ms-empty, .ms-form { padding: clamp(16px, 3vw, 26px); }
+.ms-node span { color: var(--accent); background: var(--tint); padding: 4px 10px; border-radius: 20px; font-size: .8rem; }
+.ms-node time, .ms-node small { color: #597080; font-size: .8rem; }
+.ms-node time { margin-left: 5px; }
+.ms-node h3 { margin: 14px 0 8px; font-size: 1.15rem; }
+.ms-node p, .ms-empty p { color: #476173; line-height: 1.8; }
+.ms-empty { text-align: center; }
+.ms-form { display: grid; gap: 18px; margin: 20px auto; }
+.ms-form :is(input, select, textarea) { display: block; width: 100%; margin-top: 6px; padding: 11px; border: 1px solid #cbdbe3; border-radius: 8px; background: white; color: inherit; font: inherit; }
+.ms-remove, .ms-form .errorlist { color: var(--danger); overflow-wrap: anywhere; }
+.ms-remove summary { cursor: pointer; }
+@media (max-width: 520px) {
+    .ms-node { padding-left: 15px; }
+    .ms-filter a { padding: 8px; }
+}
+.ms-form #id_assignees { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); gap: 8px; margin-top: 12px; }
+.ms-form #id_assignees label { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 9px; padding: 12px; cursor: pointer; font-size: .88rem; }
+.ms-form #id_assignees input { width: 17px; height: 17px; margin: 0; accent-color: var(--teal); }
+.ms-form #id_assignees label:has(:checked) { background: var(--teal-soft); border-color: var(--teal); }
+.ms-node .ms-members { color: var(--teal); font-size: .88rem; }
+.ms-node .ms-dates { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .85rem; }
+.ms-node .ms-dates time { margin: 0; border-radius: 6px; background: #f1f6f8; padding: 3px 9px; }
+.ms-node .field-help { margin-top: 4px; }
+.ms-tabs { display:flex; gap:clamp(16px,4vw,36px); border-bottom:1px solid var(--line); margin-top:22px; }
+.ms-tabs a { font-weight:600; padding:12px 2px; border-bottom:3px solid transparent; }
+.ms-tabs [aria-current] { color:var(--teal); border-color:currentColor; }
+.ms-filter .ms-pending { margin-left:auto; border:1px solid var(--line); }
+.ms-note { padding:12px 16px; background:#e6f5f2; color:#265957; font-size:.88rem; border-radius:10px; }
+.ms-scope { color:var(--teal); font-size:.9rem; }
+.ms-scope summary { cursor:pointer; padding:6px 0; }
+.ms-scope p { padding:12px 16px; background:#f5f8fa; border-radius:10px; }
+@media(max-width:540px) {
+    .ms-filter .ms-pending { margin-left:0; }
+    .ms-tabs { font-size:.9rem; }
+    .ms-node .ms-row { gap:12px; }
+}
+.ms-confirm { max-width: 560px; margin: 5vh auto; }
+.ms-confirm p { margin: 0; line-height: 1.75; }
+.ms-confirm .ms-ack { display: flex; align-items: center; gap: 12px; padding: 12px 0; cursor: pointer; }
+.ms-confirm .ms-ack input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--teal); }
+.ms-confirm input[type=hidden] { display: none; }
+.ms-confirm:not(:has(:checked)) button { opacity: .65; }
+.ms-filter { background: white; padding: 6px; border-radius: 16px; }
+.ms-form .ms-import-tabs { margin-top: 0; }
+.ms-form .ms-note { margin: 0; line-height: 1.75; }
