@@ -33,7 +33,7 @@ class CategoryTests(TestCase):
             records = str(self.client.get(reverse("weekly_workspace")).json())
             self.assertNotIn("task-company", records)
         self.assertEqual(self.client.get(reverse("milestones"), {"category": "company"}).status_code, 403)
-        self.assertEqual(self.client.get(reverse("milestone_import")).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("milestone_import")), "公司发展")
         item.assignees.add(self.engineer)
         self.assertEqual(self.client.post(reverse("milestone_complete", args=[item.pk])).status_code, 403)
 
@@ -66,3 +66,32 @@ class CategoryTests(TestCase):
         self.assertEqual(items.count(), 3)
         self.assertIsNone(items.get(title="未定").date)
         self.assertEqual(items.get(title="第二项").date, date(2027, 1, 2))
+
+    def upload(self, category, assignee):
+        body = json.dumps([[["演示", "测试"], [["测试任务 12.30", "#abc", [["测试", []]]]], []]])
+        file = SimpleUploadedFile("tasks.html", f'<script id="snapshot">{body}</script>'.encode())
+        return self.client.post(reverse("milestone_import"), {
+            "file": file, "engineer": assignee.pk, "year": 2026, "category": category,
+        })
+
+    def test_import_roles_and_categories(self):
+        for actor in (self.engineer, self.manager):
+            self.client.force_login(actor)
+            self.assertContains(self.client.get(reverse("milestones")), "导入任务")
+            self.assertEqual(self.client.get(reverse("milestone_import"), {"category":"company"}).status_code, 403)
+            self.assertEqual(self.upload("company", actor).status_code, 403)
+            self.assertEqual(self.upload("hardware", self.owner).status_code, 200)
+            self.assertFalse(Milestone.objects.exists())
+        self.client.force_login(self.engineer)
+        for category in ("hardware", "software"):
+            self.assertEqual(self.upload(category, self.engineer).status_code, 302)
+            self.assertEqual(self.upload(category, self.engineer).status_code, 302)
+        self.assertEqual(self.engineer.assigned_milestones.count(), 2)
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(reverse("milestone_import")), "公司发展")
+        self.assertEqual(self.upload("company", self.engineer).status_code, 200)
+        self.assertFalse(Milestone.objects.filter(category="company").exists())
+        self.assertEqual(self.upload("company", self.manager).status_code, 302)
+        self.assertEqual(self.manager.assigned_milestones.get().category, "company")
+        self.client.force_login(self.manager)
+        self.assertNotIn("测试任务", str(self.client.get(reverse("weekly_workspace")).json()))

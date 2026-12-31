@@ -1,3 +1,4 @@
+import hashlib
 import secrets
 import time
 
@@ -8,6 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
@@ -108,6 +110,7 @@ def timeline(request):
     return render(request, "reports/milestones.html", {
         "items": items, "status": status, "choices": Milestone.Status.choices,
         "can_manage": role(request.user) == "owner", "can_view_company": can_view_company,
+        "import_category": category if category and (category != Category.COMPANY or role(request.user) == "owner") else Category.SOFTWARE,
         "category": category, "pending": pending, "pending_count": pending_count,
         "categories": [(k, v) for k, v in Category.choices if can_view_company or k != Category.COMPANY],
     })
@@ -203,15 +206,26 @@ class ImportForm(forms.Form):
     file = forms.FileField(label="思维导图 HTML 文件", widget=forms.FileInput(attrs={"accept": ".html"}))
     year = forms.IntegerField(label="起始年份", min_value=1901, max_value=9997, initial=2026,
                               help_text="以 12 月开头的导图中，1 月按下一年处理。")
-    engineer = forms.ModelChoiceField(label="软件工程师账号", queryset=User.objects.filter(is_active=True))
+    engineer = forms.ModelChoiceField(label="负责人账号", queryset=User.objects.filter(is_active=True))
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, category, user, may_assign, **kwargs):
         super().__init__(*args, **kwargs)
         field = self.fields["engineer"]
         field.label_from_instance = lambda u: f"{u.job_title or '成员'} · {u.name}（{u.username}）"
-        engineers = field.queryset.filter(job_title="软件工程师")
-        if engineers.count() == 1:
-            field.initial = engineers.first()
+        if category == Category.COMPANY:
+            field.queryset = field.queryset.filter(
+                Q(is_superuser=True, is_staff=True) | Q(groups__name="汇报管理员")
+            ).distinct()
+            field.initial = user
+        elif not may_assign:
+            field.help_text = "导入的任务只会分配给你。"
+            field.queryset = field.queryset.filter(pk=user.pk)
+            field.initial = user
+        else:
+            title = "硬件工程师" if category == Category.HARDWARE else "软件工程师"
+            engineers = field.queryset.filter(job_title=title)
+            if engineers.count() == 1:
+                field.initial = engineers.first()
 
     def clean_file(self):
         file = self.cleaned_data["file"]
@@ -220,13 +234,18 @@ class ImportForm(forms.Form):
         return file
 
 
+@never_cache
 @login_required
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
 def import_software(request):
-    if role(request.user) != "owner":
+    owner = role(request.user) == "owner"
+    category = (request.POST if request.method == "POST" else request.GET).get("category", Category.SOFTWARE)
+    if category not in Category.values or (category == Category.COMPANY and not owner):
         raise PermissionDenied
-    form = ImportForm(request.POST, request.FILES) if request.method == "POST" else ImportForm()
+    choices = [(key, value) for key, value in Category.choices if key != Category.COMPANY or owner]
+    args = (request.POST, request.FILES) if request.method == "POST" else ()
+    form = ImportForm(*args, category=category, user=request.user, may_assign=owner)
     if form.is_valid():
         try:
             rows = parse_map(form.cleaned_data["file"].read(), form.cleaned_data["year"])
@@ -236,9 +255,13 @@ def import_software(request):
             scheduled = pending = 0
             pairs = set()
             for row in rows:
+                # Retain the source keys of previously imported software tasks.
+                if category != Category.SOFTWARE:
+                    identity = f"{category}:{row['source_key']}"
+                    row["source_key"] = hashlib.sha256(identity.encode()).hexdigest()
                 item, created = Milestone.objects.get_or_create(
                     source_key=row["source_key"],
-                    defaults={**row, "creator": request.user, "category": Category.SOFTWARE},
+                    defaults={**row, "creator": request.user, "category": category},
                 )
                 if not created:
                     continue
@@ -249,6 +272,9 @@ def import_software(request):
                 else:
                     pending += 1
             refresh_assignments(pairs)
-            messages.success(request, f"新增 {scheduled} 个软件里程碑、{pending} 组待添加任务，跳过 {len(rows)-scheduled-pending} 个已导入节点。")
-            return redirect(reverse("milestones") + "?category=software")
-    return render(request, "reports/milestones.html", {"form": form, "importing": True})
+            messages.success(request, f"新增 {scheduled} 个{Category(category).label}里程碑、{pending} 组待添加任务，跳过 {len(rows)-scheduled-pending} 个已导入节点。")
+            return redirect(reverse("milestones") + "?category=" + category + ("&pending=1" if pending and not scheduled else ""))
+    return render(request, "reports/milestones.html", {
+        "form": form, "importing": True, "category": category,
+        "category_label": Category(category).label, "import_choices": choices,
+    })

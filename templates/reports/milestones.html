@@ -33,14 +33,26 @@
     <a href="{% url 'milestones' %}">← 返回创业里程碑</a>
     <form class="panel ms-form" method="post" enctype="multipart/form-data">
         {% csrf_token %}
-        {% if importing %}<h1>导入软件任务</h1><p>导入可编辑思维导图的 HTML 快照。有日期的节点进入软件里程碑，其余分组存入待添加任务。重复节点会跳过，已编辑的内容会保留。</p>{% else %}<h1>{% if item %}编辑{% else %}新增{% endif %}里程碑</h1>{% endif %}
+        {% if importing %}
+        <h1>导入任务</h1>
+        <nav class="ms-tabs ms-import-tabs" aria-label="导入类别">
+            {% for value,label in import_choices %}
+            <a href="?category={{ value }}" {% if category == value %}aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </nav>
+        <input type="hidden" name="category" value="{{ category }}">
+        <div class="ms-note">
+            有日期的节点将进入{{ category_label }}里程碑，未定日期的任务放入该类的「待添加任务」。同一类别内重复导入会跳过已有节点。
+            {% if category == 'company' %}<br>仅主管理员和汇报管理员可见，不同步到共享日报和周计划。{% endif %}
+        </div>
+        {% else %}<h1>{% if item %}编辑{% else %}新增{% endif %}里程碑</h1>{% endif %}
         {{ form.non_field_errors }}
         {% for field in form %}
             <div>{{ field.label_tag }}{% if field.help_text %}<p class="field-help">{{ field.help_text }}</p>{% endif %}{{ field }}{{ field.errors }}</div>
         {% endfor %}
         <div class="ms-row">
             <a class="button button-secondary" href="{% url 'milestones' %}">取消</a>
-            <button class="button button-primary">{% if importing %}导入软件任务{% else %}保存{% endif %}</button>
+            <button class="button button-primary">{% if importing %}导入任务{% else %}保存{% endif %}</button>
         </div>
     </form>
     {% if item %}
@@ -56,10 +68,10 @@
 {% else %}
     <header class="ms-row">
         <div><div class="eyebrow">团队历程</div><h1>创业里程碑</h1></div>
-        {% if can_manage %}<div class="ms-row">
-            <a class="button button-secondary" href="{% url 'milestone_import' %}">导入软件任务</a>
-            <a class="button button-primary" href="{% url 'milestone_create' %}?category={{ category }}">＋ 新增里程碑</a>
-        </div>{% endif %}
+        <div class="ms-row">
+            <a class="button button-secondary" href="{% url 'milestone_import' %}?category={{ import_category }}">导入任务</a>
+            {% if can_manage %}<a class="button button-primary" href="{% url 'milestone_create' %}?category={{ category }}">＋ 新增里程碑</a>{% endif %}
+        </div>
     </header>
     <nav class="ms-tabs" aria-label="按类别查看">
         <a href="?pending={{ pending|yesno:'1,0' }}" {% if not category %}aria-current="page"{% endif %}>全部</a>

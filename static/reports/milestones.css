@@ -53,3 +53,5 @@
 .ms-confirm input[type=hidden] { display: none; }
 .ms-confirm:not(:has(:checked)) button { opacity: .65; }
 .ms-filter { background: white; padding: 6px; border-radius: 16px; }
+.ms-form .ms-import-tabs { margin-top: 0; }
+.ms-form .ms-note { margin: 0; line-height: 1.75; }
