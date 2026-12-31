@@ -174,3 +174,21 @@ class FileTests(TestCase):
         self.assertContains(self.preview("scan.pdf", content.getvalue()), "扫描件请先做文字识别")
         with self.assertRaises(ImportProblem):
             extract(SimpleUploadedFile("large.txt", b"x" * (8 * 1024**2 + 1)), 2026)
+
+    def test_word_date_headings_ranges_and_merged_cells(self):
+        xml = """<w:document xmlns:w="urn:test"><w:body>
+        <w:p><w:t>2027 年 1 月 13 日（周三）</w:t></w:p>
+        <w:p><w:t>设备总览</w:t></w:p><w:p><w:t>确认联调</w:t></w:p>
+        <w:p><w:t>外壳颜色 待定</w:t></w:p>
+        <w:p><w:t>１．２０</w:t></w:p><w:p><w:t>数据洞察</w:t></w:p>
+        <w:p><w:t>2027年1月21日—1月23日 平台管理</w:t></w:p>
+        <w:tbl><w:tr><w:tc><w:p><w:t>任务</w:t></w:p></w:tc><w:tc><w:p><w:t>预计完成日期</w:t></w:p></w:tc></w:tr>
+        <w:tr><w:tc><w:p><w:t>甲</w:t></w:p></w:tc><w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:t>2027/1/25</w:t></w:p></w:tc></w:tr>
+        <w:tr><w:tc><w:p><w:t>乙</w:t></w:p></w:tc><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc></w:tr>
+        <w:tr><w:tc><w:p><w:t>丙</w:t></w:p></w:tc><w:tc><w:p/></w:tc></w:tr>
+        </w:tbl></w:body></w:document>"""
+        page = self.preview("日期.docx", archive("word/document.xml", xml))
+        self.assertEqual([row["date"] for row in page.context["review"]],
+                         ["2027-01-13", "2027-01-13", None, "2027-01-20", "2027-01-23",
+                          "2027-01-25", "2027-01-25", None])
+        self.assertContains(page, 'value="2027-01-13"', count=2)
