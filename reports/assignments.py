@@ -10,12 +10,34 @@ from .models import DailyReport, Milestone, User, WeeklyDayPlan, WeeklyDraft, We
 TAG = re.compile(r"【里程碑 #\d+ · [^】\r\n]*】")
 
 
+def schedule(deadline, completed_on=None):
+    """Three weekdays ending on the deadline, retaining the day of confirmation."""
+    days = []
+    day = deadline
+    while len(days) < 3:
+        if day.weekday() < 5:
+            days.append(day)
+        day -= timedelta(days=1)
+    return [d for d in reversed(days) if completed_on is None or d <= completed_on]
+
+
+def affected(item):
+    if not item:
+        return set()
+    return {(uid, day) for uid in item.assignees.values_list("pk", flat=True)
+            for day in schedule(item.date)}
+
+
 def task_lines(user_id, start, end):
     lines = {}
-    tasks = Milestone.objects.filter(assignees=user_id, date__range=(start, end)).order_by("pk")
-    for pk, date, title in tasks.values_list("pk", "date", "title"):
-        title = title.replace("】", "］")
-        lines.setdefault(date, []).append(f"【里程碑 #{pk} · {title}】")
+    # A Monday or Tuesday deadline reaches back across a weekend.
+    latest = min(end, date.max - timedelta(days=4)) + timedelta(days=4)
+    tasks = Milestone.objects.filter(assignees=user_id, date__range=(start, latest)).order_by("pk")
+    for task in tasks:
+        title = task.title.replace("】", "］")
+        for day in schedule(task.date, task.completed_on):
+            if start <= day <= end:
+                lines.setdefault(day, []).append(f"【里程碑 #{task.pk} · {title}】")
     return lines
 
 

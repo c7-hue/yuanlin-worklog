@@ -89,10 +89,14 @@ class AssignmentTests(TestCase):
         self.assign(date="2027-01-01", title="修改产品方案", assignees=[self.cto.pk])
         for row in (daily, plan, draft):
             row.refresh_from_db()
-        self.assertEqual(daily.planned_work, "个人事项")
+        self.assertIn("个人事项", daily.planned_work)
+        self.assertNotIn("确认首版产品方案", daily.planned_work)
+        self.assertIn("修改产品方案", daily.planned_work)
         self.assertEqual(daily.status, "partial")
-        self.assertEqual(plan.planned_work, "个人事项")
-        self.assertEqual(draft.payload["plan3"], "私有草稿")
+        self.assertIn("个人事项", plan.planned_work)
+        self.assertIn("修改产品方案", plan.planned_work)
+        self.assertIn("私有草稿", draft.payload["plan3"])
+        self.assertIn("修改产品方案", draft.payload["plan3"])
         self.assertEqual(draft.payload["review1"], "保留")
         self.assertIn("修改产品方案", draft.payload["plan4"])
         self.client.post(reverse("milestone_delete", args=[Milestone.objects.get().pk]))
@@ -119,3 +123,65 @@ class AssignmentTests(TestCase):
         response = self.client.post(reverse("milestone_create"), dict(self.data, date="2027-01-02"))
         self.assertContains(response, "请为负责人选择工作日")
         self.assertFalse(Milestone.objects.exists())
+
+    def test_three_workdays_and_team_completion(self):
+        from datetime import date
+        from unittest.mock import patch
+
+        self.assign()
+        item = Milestone.objects.get()
+        url = reverse("milestone_complete", args=[item.pk])
+        for user in (self.owner, self.cto):
+            self.client.force_login(user)
+            records = self.client.get(reverse("weekly_workspace")).json()["records"]
+            self.assertEqual(set(records[str(self.week)]) & {f"plan{i}" for i in range(5)},
+                             {"plan1", "plan2", "plan3"})
+            self.assertContains(self.client.get(reverse("milestones")), "确认完成任务")
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("milestones")), "确认完成任务")
+        self.client.force_login(self.cto)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        with patch("reports.milestones.timezone.localdate", return_value=date(2026, 12, 29)):
+            self.assertEqual(self.client.post(url).status_code, 302)
+        self.client.force_login(self.owner)
+        self.client.post(url)
+        item.refresh_from_db()
+        self.assertEqual(item.completed_by, self.cto)
+        self.assertEqual(item.completed_on, date(2026, 12, 29))
+        self.assertEqual(item.status, "done")
+        self.assertEqual(item.date, self.day)
+        for user in (self.owner, self.cto):
+            self.client.force_login(user)
+            week = self.client.get(reverse("weekly_workspace")).json()["records"][str(self.week)]
+            self.assertIn("确认首版产品方案", week["plan1"])
+            self.assertNotIn("确认首版产品方案", week.get("plan2", ""))
+            self.assertNotIn("确认首版产品方案", week.get("plan3", ""))
+            self.assertNotContains(self.client.get(reverse("milestones")), "确认完成任务")
+
+    def test_cross_week_completion_preserves_other_plans_and_notes(self):
+        from datetime import date
+        from unittest.mock import patch
+
+        self.assign(date="2027-01-04")
+        self.client.force_login(self.owner)
+        records = self.client.get(reverse("weekly_workspace")).json()["records"]
+        for week, key in [("2026-12-28", "plan3"), ("2026-12-28", "plan4"), ("2027-01-04", "plan0")]:
+            self.assertIn("确认首版产品方案", records[week][key])
+        item = Milestone.objects.get()
+        report = self.owner.weekly_reports.create(week_start=self.week)
+        plan = report.day_plans.create(weekday=4, planned_work="个人工作")
+        draft = self.owner.weekly_drafts.create(week_start=self.week, payload={"plan4": "私人草稿"})
+        daily = self.owner.daily_reports.create(report_date=self.day, planned_work="当天记录", status="partial",
+                                                 tomorrow_plan="个人工作")
+        self.client.force_login(self.cto)
+        with patch("reports.milestones.timezone.localdate", return_value=self.day):
+            self.client.post(reverse("milestone_complete", args=[item.pk]))
+        for row in (plan, draft, daily):
+            row.refresh_from_db()
+        self.assertEqual(plan.planned_work, "个人工作")
+        self.assertNotIn("确认首版产品方案", draft.payload["plan4"])
+        self.assertIn("当天记录", daily.planned_work)
+        self.assertIn("确认首版产品方案", daily.planned_work)
+        self.assertNotIn("确认首版产品方案", daily.tomorrow_plan)
+        self.assertNotIn("2027-01-04", self.client.get(reverse("weekly_workspace")).json()["records"])

@@ -299,8 +299,11 @@ class Milestone(models.Model):
         ACTIVE = "active", "进行中"
         DONE = "done", "已达成"
 
+    completed_on = models.DateField("实际完成日期", null=True, blank=True)
+    completed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="confirmed_milestones")
     title = models.CharField("里程碑名称", max_length=100)
-    date = models.DateField("目标日期或实际达成日期", default=timezone.localdate)
+    date = models.DateField("截止日期", default=timezone.localdate)
     status = models.CharField("进度", max_length=10, choices=Status.choices, default=Status.PLANNED)
     details = models.TextField("目标与成果", max_length=3000, blank=True)
     creator = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="milestones")
@@ -310,5 +313,5 @@ class Milestone(models.Model):
         verbose_name = verbose_name_plural = "创业里程碑"
 
     def clean(self):
-        if self.status == self.Status.DONE and self.date and self.date > timezone.localdate():
+        if self.status == self.Status.DONE and not self.completed_on and self.date and self.date > timezone.localdate():
             raise ValidationError({"date": "已达成的里程碑请填写今天或之前的实际达成日期。"})
