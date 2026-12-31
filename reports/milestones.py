@@ -1,4 +1,3 @@
-import hashlib
 import secrets
 import time
 
@@ -17,7 +16,8 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from .center import role
 from .assignments import affected, refresh_assignments, schedule
-from .mindmap import parse_map
+from .task_import import ImportProblem, extract, preview, save_tasks
+from .task_reader import SUFFIXES
 from .models import Milestone, User
 
 Category = Milestone.Category
@@ -32,7 +32,81 @@ class Members(forms.ModelMultipleChoiceField):
         return f"{user.job_title or '成员'} · {user.name}（{user.username}）"
 
 
+# Reuse V5's administrator-assigned CTO account, never the editable profile title.
+CTO_GROUP = "里程碑 CTO 代导入"
+SECTIONS = {Category.SOFTWARE: "里程碑负责板块·软件", Category.HARDWARE: "里程碑负责板块·硬件"}
+
+
+def creation_sections(user):
+    if role(user) == "owner":
+        return Category.values
+    groups = set(user.groups.values_list("name", flat=True))
+    return [key for key, name in SECTIONS.items() if CTO_GROUP in groups or name in groups]
+
+
+class SectionForm(forms.Form):
+    member = forms.ModelChoiceField(label="成员", queryset=User.objects.filter(is_active=True)
+                                    .exclude(is_superuser=True, is_staff=True).order_by("username"))
+    section = forms.ChoiceField(label="负责板块", choices=[
+        ("", "请选择"), ("software", "软件"), ("hardware", "硬件"),
+        ("both", "软件和硬件"), ("none", "取消板块授权"),
+    ])
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["member"].label_from_instance = lambda u: f"{u.name}（{u.username}）"
+
+    def save(self):
+        member = User.objects.select_for_update().get(pk=self.cleaned_data["member"].pk)
+        for key, name in SECTIONS.items():
+            group, _ = Group.objects.get_or_create(name=name)
+            if self.cleaned_data["section"] in (key, "both"):
+                member.groups.add(group)
+            else:
+                member.groups.remove(group)
+
+
+def section_settings(request):
+    form = SectionForm(request.POST if request.method == "POST" else None)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "已更新成员负责板块。")
+        return redirect(reverse("milestone_create") + "?sections=1")
+    rows = []
+    for member in form.fields["member"].queryset.prefetch_related("groups"):
+        names = {g.name for g in member.groups.all()}
+        label = "CTO · 软件和硬件" if CTO_GROUP in names else "、".join(
+            key.label for key, name in SECTIONS.items() if name in names)
+        rows.append((member, label or "未分配"))
+    return render(request, "reports/milestones.html", {"section_form": form, "rows": rows})
+
+
 class MilestoneForm(forms.ModelForm):
+    def restrict_creation(self, user, sections):
+        category = self.fields["category"]
+        category.choices = [(k, v) for k, v in Category.choices if k in sections]
+        category.required = True
+        category.help_text = ""
+        self.fields["status"].choices = [(k, v) for k, v in Milestone.Status.choices if k != Milestone.Status.DONE]
+        field = self.fields["assignees"]
+        if user.groups.filter(name=CTO_GROUP).exists():
+            self.cto_id = user.pk
+            field.required = True
+            field.queryset = field.queryset.filter(Q(pk=user.pk) | Q(groups__name__in=list(SECTIONS.values()))).distinct().prefetch_related("groups")
+            field.help_text = "选择自己或对应板块成员，可多选。缺少成员时请主管理员在「负责板块」中分配。"
+            def label(u):
+                names = {g.name for g in u.groups.all()}
+                areas = "、".join(k.label for k, n in SECTIONS.items() if n in names)
+                return f"{'本人' if u.pk == user.pk else areas} · {u.name}（{u.username}）"
+            field.label_from_instance = label
+        else:
+            self.self_id = user.pk
+            field.queryset = field.queryset.filter(pk=user.pk)
+            field.label = "负责人"
+            field.help_text = "自动指定为你本人。"
+            field.disabled = True
+            self.initial["assignees"] = [user.pk]
+
     assignees = Members(
         queryset=User.objects.filter(is_active=True).order_by("job_title", "username"),
         required=False, widget=forms.CheckboxSelectMultiple, label="负责人（可多选）",
@@ -49,6 +123,15 @@ class MilestoneForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        if hasattr(self, "self_id") and any(
+            value != str(self.self_id) for value in self.data.getlist("assignees")
+        ):
+            self.add_error("assignees", "仅可为本人创建里程碑。")
+        if hasattr(self, "cto_id") and data.get("category") in SECTIONS:
+            group = SECTIONS[data["category"]]
+            if any(u.pk != self.cto_id and group not in {g.name for g in u.groups.all()}
+                   for u in data.get("assignees") or []):
+                self.add_error("assignees", "请选择与当前板块匹配的负责人。")
         day = data.get("date")
         if day and not 1901 <= day.year <= 9998:
             self.add_error("date", "请选择有效的计划日期。")
@@ -93,10 +176,13 @@ def timeline(request):
     items = items.filter(date__isnull=pending)
     if pending:
         items = items.order_by("pk")
+    else:
+        items = items.order_by("date", "pk")
     if not pending and status in Milestone.Status.values:
         items = items.filter(status=status)
     else:
         status = ""
+    sections = creation_sections(request.user)
     today = timezone.localdate()
     for entry in items:
         entry.days = schedule(entry.date, entry.completed_on) if entry.assignees.all() and entry.category != Category.COMPANY else []
@@ -110,6 +196,7 @@ def timeline(request):
         entry.daily_id = daily_ids.get(entry.link_day)
     return render(request, "reports/milestones.html", {
         "items": items, "status": status, "choices": Milestone.Status.choices,
+        "can_create": bool(sections), "create_category": category if category in sections else next(iter(sections), ""),
         "can_manage": role(request.user) == "owner", "can_view_company": can_view_company,
         "import_category": category if category and (category != Category.COMPANY or role(request.user) == "owner") else Category.SOFTWARE,
         "category": category, "pending": pending, "pending_count": pending_count,
@@ -121,14 +208,22 @@ def timeline(request):
 @require_http_methods(["GET", "POST"])
 @transaction.atomic
 def edit(request, pk=None):
-    if role(request.user) != "owner":
+    owner = role(request.user) == "owner"
+    if request.GET.get("sections") == "1":
+        if not owner or pk is not None:
+            raise PermissionDenied
+        return section_settings(request)
+    sections = creation_sections(request.user)
+    if not sections or (pk is not None and not owner):
         raise PermissionDenied
     item = get_object_or_404(Milestone.objects.select_for_update(), pk=pk) if pk is not None else None
     previous = affected(item) if request.method == "POST" else set()
-    initial = {}
-    if not item and request.GET.get("category") in Category.values:
+    initial = {} if item else {"category": sections[0]}
+    if not item and request.GET.get("category") in sections:
         initial["category"] = request.GET["category"]
     form = MilestoneForm(request.POST if request.method == "POST" else None, instance=item, initial=initial)
+    if not owner:
+        form.restrict_creation(request.user, sections)
     if form.is_valid():
         if item is None:
             form.instance.creator = request.user
@@ -203,9 +298,6 @@ def complete(request, pk):
     return redirect("milestones")
 
 
-CTO_GROUP = "里程碑 CTO 代导入"
-
-
 class CTOForm(forms.Form):
     account = forms.ModelChoiceField(
         label="CTO 账号", required=False, empty_label="不授权（撤销现有授权）",
@@ -220,14 +312,18 @@ class CTOForm(forms.Form):
 
 
 class ImportForm(forms.Form):
-    file = forms.FileField(label="思维导图 HTML 文件", widget=forms.FileInput(attrs={"accept": ".html"}))
-    year = forms.IntegerField(label="起始年份", min_value=1901, max_value=9997, initial=2026,
-                              help_text="以 12 月开头的导图中，1 月按下一年处理。")
-    engineer = forms.ModelChoiceField(label="负责人账号", queryset=User.objects.filter(is_active=True))
+    file = forms.FileField(label="任务文件", widget=forms.FileInput(
+        attrs={"accept": ",".join("." + ext for ext in SUFFIXES)}))
+    year = forms.IntegerField(label="起始年份", min_value=1901, max_value=9997,
+                              help_text="仅用于未写年份的日期。12 月后接 1 月时自动跨年。")
+    engineer = forms.ModelChoiceField(label="默认负责人", queryset=User.objects.filter(is_active=True),
+                                      required=False, empty_label="在预览中选择")
 
     def __init__(self, *args, category, user, may_assign, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["year"].initial = timezone.localdate().year
         field = self.fields["engineer"]
+        field.help_text = "优先匹配文件中的负责人，未填写时使用此账号。"
         field.label_from_instance = lambda u: f"{u.job_title or '成员'} · {u.name}（{u.username}）"
         if category == Category.COMPANY:
             field.queryset = field.queryset.filter(
@@ -243,12 +339,6 @@ class ImportForm(forms.Form):
             engineers = field.queryset.filter(job_title=title)
             if engineers.count() == 1:
                 field.initial = engineers.first()
-
-    def clean_file(self):
-        file = self.cleaned_data["file"]
-        if file.size > 1024 * 1024:
-            raise forms.ValidationError("文件大小不能超过 1 MB。")
-        return file
 
 
 @never_cache
@@ -280,35 +370,28 @@ def import_software(request):
         args = ()
     may_assign = owner or request.user.groups.filter(name=CTO_GROUP).exists()
     form = ImportForm(*args, category=category, user=request.user, may_assign=may_assign)
+    allowed = form.fields["engineer"].queryset
+    context = {"category": category, "category_label": Category(category).label}
+    if request.method == "POST" and request.POST.get("action") == "confirm":
+        try:
+            scheduled, pending, skipped = save_tasks(request, category, allowed)
+        except ImportProblem as error:
+            messages.error(request, str(error))
+            return redirect(reverse("milestone_import") + "?category=" + category)
+        messages.success(request, f"新增 {scheduled} 个{Category(category).label}里程碑、{pending} 项待添加任务，跳过 {skipped} 项重复任务。")
+        return redirect(reverse("milestones") + "?category=" + category + ("&pending=1" if pending and not scheduled else ""))
     if form.is_valid():
         try:
-            rows = parse_map(form.cleaned_data["file"].read(), form.cleaned_data["year"])
-        except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError, OverflowError):
-            form.add_error("file", "未识别到有效的导图快照，请检查文件结构、日期和节点长度。")
+            rows = extract(form.cleaned_data["file"], form.cleaned_data["year"])
+        except ImportProblem as error:
+            form.add_error("file", str(error))
         else:
-            scheduled = pending = 0
-            pairs = set()
-            for row in rows:
-                # Retain the source keys of previously imported software tasks.
-                if category != Category.SOFTWARE:
-                    identity = f"{category}:{row['source_key']}"
-                    row["source_key"] = hashlib.sha256(identity.encode()).hexdigest()
-                item, created = Milestone.objects.get_or_create(
-                    source_key=row["source_key"],
-                    defaults={**row, "creator": request.user, "category": category},
-                )
-                if not created:
-                    continue
-                item.assignees.add(form.cleaned_data["engineer"])
-                if item.date:
-                    scheduled += 1
-                    pairs.update(affected(item))
-                else:
-                    pending += 1
-            refresh_assignments(pairs)
-            messages.success(request, f"新增 {scheduled} 个{Category(category).label}里程碑、{pending} 组待添加任务，跳过 {len(rows)-scheduled-pending} 个已导入节点。")
-            return redirect(reverse("milestones") + "?category=" + category + ("&pending=1" if pending and not scheduled else ""))
+            default = form.cleaned_data["engineer"] if may_assign else request.user
+            cto_ids = set(allowed.filter(groups__name=CTO_GROUP).values_list("pk", flat=True))
+            data = preview(rows, request.user, category, list(allowed.order_by("username")), default, cto_ids)
+            return render(request, "reports/milestones.html", {
+                **context, **data, "filename": form.cleaned_data["file"].name,
+            })
     return render(request, "reports/milestones.html", {
-        "form": form, "importing": True, "category": category,
-        "category_label": Category(category).label, "import_choices": choices, "cto_form": cto_form,
+        **context, "form": form, "importing": True, "import_choices": choices, "cto_form": cto_form,
     })

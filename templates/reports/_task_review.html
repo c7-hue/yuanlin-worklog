@@ -1,0 +1,48 @@
+<a href="{% url 'milestone_import' %}?category={{ category }}">← 重新选择文件</a>
+<form class="panel ms-form ms-review" id="task-review" method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="confirm">
+    <input type="hidden" name="category" value="{{ category }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <input type="hidden" name="rows" value="">
+    <div class="ms-row"><h1>核对{{ category_label }}任务</h1><span class="ms-step">2 / 2　确认导入</span></div>
+    <div class="ms-review-name">{{ filename }} · 共 {{ total }} 项{% if duplicates %} · 重复 {{ duplicates }} 项{% endif %}</div>
+    <div class="ms-note">尚未写入平台。可修改任务和负责人，取消勾选即可跳过。日期留空将存入「待添加任务」。请在 30 分钟内确认。
+    {% if category == 'company' %}<br>公司发展任务仅管理人员可见，不同步至共享汇报。{% endif %}</div>
+    <noscript>请启用 JavaScript 后核对并确认任务。</noscript>
+    <div class="ms-row ms-selection">
+        <label><input type="checkbox" id="all-tasks"> 全选可导入项</label>
+        <span data-stats aria-live="polite"></span>
+    </div>
+    {% for item in review %}
+    {% if item.duplicate %}
+        <div class="ms-skipped">{{ forloop.counter }}　{{ item.title }} · 已重复，跳过</div>
+    {% else %}
+        <section class="ms-candidate" data-index="{{ forloop.counter0 }}">
+            <div class="ms-row">
+                <label class="ms-choose"><input type="checkbox" data-choose {% if not item.warning %}checked{% endif %}> 任务 {{ forloop.counter }}</label>
+                <span class="ms-badge" data-badge></span>
+            </div>
+            {% if item.warning %}<div class="ms-warning">{{ item.warning }}</div>{% endif %}
+            <div class="ms-edit">
+                <label>任务名称<input type="text" data-title value="{{ item.title }}" required maxlength="100"></label>
+                <label>截止日期<input type="date" data-date min="1901-01-01" max="9998-12-31" value="{{ item.date|default_if_none:'' }}"></label>
+            </div>
+            <details class="ms-people"><summary>负责人　<span data-names></span></summary>
+                <div class="ms-options">{% for person in people %}
+                    <label><input type="checkbox" data-person="{{ person.pk }}" data-label="{{ person.name }}" {% if person.pk in item.ids %}checked{% endif %}> {{ person.name }}（{{ person.username }}）</label>
+                {% endfor %}</div>
+            </details>
+            {% if item.who %}<small>文件中的负责人　{{ item.who }}</small>{% endif %}
+            <details class="ms-description"><summary>{% if item.details %}查看与编辑任务说明{% else %}补充任务说明{% endif %}</summary>
+                <textarea rows="3" data-details maxlength="3000" aria-label="任务说明">{{ item.details }}</textarea>
+            </details>
+        </section>
+    {% endif %}
+    {% endfor %}
+    <div class="ms-actions">
+        <div class="ms-warning" role="alert" data-error></div>
+        <div class="ms-row"><a class="button button-secondary" href="{% url 'milestones' %}">取消</a>
+            <button class="button button-primary" type="submit" disabled>确认导入</button></div>
+    </div>
+</form>
