@@ -1,7 +1,10 @@
 import json
 import logging
+import re
 from datetime import timedelta
+from html import unescape
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote_plus
 from urllib.request import Request, urlopen
 
 from django.conf import settings
@@ -184,6 +187,86 @@ def team_context(message=""):
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------------------
+# 联网搜索（后备方案）
+#
+# 生产环境的 Kimi 端点（api.kimi.com/coding/v1）已明确拒绝 Moonshot 内置的
+# $web_search 工具（实测 HTTP 400: "builtin_function $web_search is no longer
+# supported on /v1/chat/completions"），而 DuckDuckGo 免 key 接口在服务器所在
+# 网络不可达，因此采用后备方案：服务端抓取 Bing 搜索结果页，提取标题与摘要后
+# 注入 system 上下文，再请模型基于结果回答。
+# 搜索任何环节失败都返回空字符串，由 chat() 静默降级为普通对话，不影响主流程。
+# ---------------------------------------------------------------------------
+BING_SEARCH_URL = "https://www.bing.com/search"
+
+WEB_SEARCH_KEYWORDS = (
+    "新闻", "热搜", "头条", "时事", "热点", "天气", "股价", "汇率", "金价",
+    "油价", "票房", "比分", "赛程", "最新", "实时", "联网", "搜索", "搜一下",
+    "帮我查", "查一下", "百度", "谷歌", "必应", "微博", "地震", "台风",
+    "限行", "放假",
+)
+
+
+def needs_web_search(message):
+    """粗略判断问题是否需要实时网络信息（命中关键词才触发，避免每次对话都检索）。"""
+    capability_tokens = ("你可以", "你能", "现在可以", "能不能", "你会不会", "能否", "是否可以")
+    asks_capability = any(token in message for token in capability_tokens)
+    if asks_capability and ("联网" in message or "搜索" in message):
+        # 用户在问助手自身能力（如“你现在可以搜索网络吗”），无需真正检索
+        return False
+    return any(keyword in message for keyword in WEB_SEARCH_KEYWORDS)
+
+
+def strip_html(fragment):
+    text = re.sub(r"<[^>]+>", "", fragment)
+    return unescape(text).strip()
+
+
+def web_search(query, limit=5):
+    """抓取 Bing 搜索结果并格式化为上下文文本；任何失败都返回空字符串。"""
+    query = str(query or "").strip()[:300]
+    if not query:
+        return ""
+    url = f"{BING_SEARCH_URL}?q={quote_plus(query)}&setlang=zh-CN&mkt=zh-CN"
+    search_request = Request(
+        url,
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+            ),
+            "Accept-Language": "zh-CN,zh;q=0.9",
+        },
+    )
+    try:
+        with urlopen(search_request, timeout=10) as response:
+            page = response.read(1_000_000).decode("utf-8", errors="replace")
+    except (HTTPError, URLError, TimeoutError, ValueError, OSError):
+        logger.warning("Web search request failed", exc_info=True)
+        return ""
+    lines = []
+    for block in re.findall(r'<li class="b_algo"[^>]*>(.*?)</li>', page, re.S)[:limit]:
+        title_match = re.search(
+            r'<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', block, re.S
+        )
+        if not title_match:
+            continue
+        href, title = title_match.group(1), strip_html(title_match.group(2))
+        snippet_match = re.search(r"<p[^>]*>(.*?)</p>", block, re.S)
+        snippet = strip_html(snippet_match.group(1)) if snippet_match else ""
+        lines.append(
+            f"{len(lines) + 1}. {title} — {clipped(snippet, 200)}（{href}）"
+        )
+    if not lines:
+        logger.warning("Web search returned no parseable results")
+        return ""
+    header = (
+        "以下为联网搜索（Bing）实时结果，仅供回答当前问题参考；"
+        "请基于结果回答并说明信息来自联网搜索，不要编造结果之外的实时信息："
+    )
+    return clipped(header + "\n" + "\n".join(lines), 2000)
+
+
 @login_required
 @require_POST
 def chat(request):
@@ -209,7 +292,8 @@ def chat(request):
     日报和周计划必须区分：周计划是安排，不代表已经完成；没有当天日报时要明确说明，再提供当天周计划。
 你只能提供建议和文本，不能直接保存、修改或删除任何汇报，也不能批准采购或付款。需要用户提供更多事实时，请提出简短的问题。
 你只有只读权限，不得执行 SQL 或修改任何数据。团队信息只能来自上述明确提供的已保存内容。
-以下上下文仅属于当前登录用户，不要向其他人透露，也不要把计划描述为已完成的成果。"""
+以下上下文仅属于当前登录用户，不要向其他人透露，也不要把计划描述为已完成的成果。
+你现在具备联网搜索能力：当用户询问新闻、天气、汇率、股价、最新动态等实时信息时，系统会自动联网检索，并以“以下为联网搜索（Bing）实时结果”的格式把结果提供给你。请优先依据搜索结果回答，并注明信息来自联网搜索；不要声称自己不能联网。若本次没有提供搜索结果，说明未触发联网检索或检索失败，此时不要编造实时信息，可按已有知识回答并提示信息可能不是最新的。"""
     messages = [
         {"role": "system", "content": system_prompt},
         {"role": "system", "content": user_context(request.user)},
@@ -218,6 +302,11 @@ def chat(request):
     ]
     if should_include_team(message):
         messages.insert(2, {"role": "system", "content": team_context(message)})
+    if needs_web_search(message):
+        search_context = web_search(message)
+        if search_context:
+            # 注入到用户问题之前；检索失败时 search_context 为空，自动降级为普通对话
+            messages.insert(len(messages) - 1, {"role": "system", "content": search_context})
     payload = json.dumps(
         {
             "model": settings.KIMI_MODEL,
