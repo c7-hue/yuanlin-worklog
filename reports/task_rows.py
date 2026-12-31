@@ -11,7 +11,7 @@ HEADINGS = {
     "title": ("任务名称", "任务名", "任务", "里程碑", "里程碑名称", "任务标题", "标题", "工作任务",
               "工作内容", "工作事项", "待办事项", "事项", "工作计划", "任务内容", "工作项", "目标",
               "工作目标", "项目名称", "功能名称", "任务描述", "task", "taskname", "title", "milestone", "name"),
-    "due": ("截止日期", "截止日", "截至日期", "日期", "截止", "截止时间", "计划完成日期", "预计完成时间",
+    "due": ("截止日期", "截止日", "截至日期", "日期", "截止", "截止时间", "截至时间", "截止期限", "预计完成日期", "要求完成时间", "完成时限", "计划结束时间", "结束时间", "计划日期", "时间安排", "计划时间", "目标日期", "完成节点", "DDL", "ddl", "计划完成日期", "预计完成时间",
             "完成日期", "最晚完成日期", "结束日期", "时间节点", "计划完成时间", "预期完成时间", "完成时间",
             "时间", "交付时间", "交付日期", "deadline", "due", "duedate", "date", "enddate"),
     "who": ("负责人", "负责人员", "负责成员", "责任人", "执行人", "经办人", "指派给", "成员", "人员",
@@ -20,7 +20,7 @@ HEADINGS = {
 }
 LOOKUP = {value: key for key, names in HEADINGS.items() for value in names}
 STAMP = re.compile(
-    r"(?<![\dA-Za-z.])(?:(?P<year>\d{4})\s*[./年-]\s*)?"
+    r"(?<![\dVv.])(?:(?P<year>\d{4})\s*[./年-]\s*)?"
     r"(?P<month>\d{1,2})\s*[./月-]\s*(?P<day>\d{1,2})(?!\d|\.\d)\s*[日号]?"
     r"(?:[ T]+\d{1,2}:\d{2}(?::\d{2})?)?"
 )
@@ -82,19 +82,42 @@ def table_records(table):
             yield title, due, who, "\n".join(desc), True
 
 
+def date_text(text):
+    # Normalise only calendar typography, retaining the original task wording.
+    text = text.translate(str.maketrans("０１２３４５６７８９．／－～", "0123456789./-~"))
+    text = re.sub(r"[\u200b\ufeff\u00ad]", "", text)
+    text = re.sub(r"(?<=\d)[‑–—−](?=\d)", "-", text)
+    text = re.sub(r"(?<!\d)((?:19|20)\d{2})([01]\d)([0-3]\d)(?!\d)", r"\1-\2-\3", text)
+    return text
+
+
+def date_line(text):
+    match = STAMP.search(text)
+    if not match:
+        return None
+    prefix = text[:match.start()].strip("【[（( ：:　#")
+    suffix = text[match.end():].strip(" 】]）) ：:　")
+    suffix = re.sub(r"^[（(]?(?:周|星期)[一二三四五六日天]", "", suffix).strip(" ）) ：:")
+    if suffix not in ("", "前", "截止", "之前"):
+        return None
+    if not prefix or kind(prefix) == "due":
+        return match[0].strip(), bool(prefix)
+    return None
+
+
 def records(blocks):
     for block in blocks:
         if isinstance(block, list):
             yield from table_records(block)
         else:
             for line in block.splitlines():
-                text = clean(line)
+                text = date_text(clean(line))
                 if not text or text.startswith("#") or text in ("项目计划", "任务清单", "任务列表", "项目计划表"):
                     continue
                 yield text, "", "", "", False
 
 
-def candidates(blocks):
+def grouped_fields(blocks):
     # A Word list may put a task and its labelled fields in consecutive paragraphs.
     pending = None
     for row in records(blocks):
@@ -117,6 +140,29 @@ def candidates(blocks):
         pending = list(row)
     if pending:
         yield pending
+
+
+def candidates(blocks):
+    rows = list(grouped_fields(blocks))
+    shared = ""
+    for i, row in enumerate(rows):
+        title, due, who, description, structured = row
+        title, due = date_text(title), date_text(due)
+        if structured:
+            shared = ""
+        label = None if structured else date_line(title)
+        if label and not due:
+            # A date on its own above a list is a heading, not an empty task.
+            shared = label[0]
+            continue
+        if not structured and not due and not STAMP.search(title):
+            if shared and not re.search(r"待定|未定|暂无日期|无截止|待安排|未排期", title):
+                due = shared
+            elif i + 1 == len(rows) - 1 and not rows[i+1][4]:
+                trailing = date_line(rows[i+1][0])
+                if trailing:
+                    due = trailing[0]
+        yield title, due, who, description, structured
 
 
 def normalize(blocks, year):
@@ -150,11 +196,23 @@ def normalize(blocks, year):
         if due and re.fullmatch(r"\d{5}(?:\.0+)?", due):
             due = (date(1899, 12, 30) + timedelta(days=int(float(due)))).isoformat()
         stamps = list(STAMP.finditer(due or title))
+        range_start = None
+        if len(stamps) == 2:
+            left, right = stamps
+            gap = (due or title)[left.end():right.start()].strip()
+            if re.fullmatch(r"(?:至|到|~|～|[-—–]+)", gap):
+                range_start = left
+                stamps = [right]
+            elif re.search(r"(?:截止|截至|完成|结束|交付)(?:日期|时间|日)?\s*[:：]?$", gap):
+                stamps = [right]
         if len(stamps) == 1:
             found = stamps[0]
             yyyy, mm, dd = found.groups()
             month, day = int(mm), int(dd)
             target = int(yyyy) if yyyy else current_year + int(previous_month == 12 and month == 1)
+            if range_start and not yyyy:
+                start_year, start_month, _ = range_start.groups()
+                target = int(start_year or current_year) + int(int(start_month) == 12 and month == 1)
             try:
                 if not 1901 <= target <= 9998:
                     raise ValueError
@@ -167,7 +225,7 @@ def normalize(blocks, year):
                 current_year, previous_month = target, month
                 if not due:
                     before = re.sub(r"(?:计划完成时间|截止日期|截止时间|截至|截止|到期|交付日期|完成日期|日期|due)\s*[:：]?\s*$",
-                                    "", title[:found.start()], flags=re.I)
+                                    "", title[:(range_start or found).start()], flags=re.I)
                     after = re.sub(r"^\s*(?:前|截止|到期)", "", title[found.end():])
                     title = before + " " + after
         elif stamps or due:

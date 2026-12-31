@@ -153,8 +153,27 @@ def document_blocks(package, ext):
             if text:
                 yield text
         elif kind == "tbl":
-            yield [["\n".join(office_text(p) for p in cell if tag(p) == "p") or office_text(cell)
-                    for cell in row if tag(cell) == "tc"] for row in node if tag(row) == "tr"]
+            table = []
+            merged = {}
+            for row in node:
+                if tag(row) != "tr":
+                    continue
+                values = []
+                for cell in row:
+                    if tag(cell) != "tc":
+                        continue
+                    col = len(values)
+                    value = "\n".join(office_text(p) for p in cell if tag(p) == "p") or office_text(cell)
+                    merge = next((e for e in cell.iter() if tag(e) == "vMerge"), None)
+                    if merge is None:
+                        merged.pop(col, None)
+                    elif "restart" in merge.attrib.values():
+                        merged[col] = value
+                    elif not value:
+                        value = merged.get(col, "")
+                    values.append(value)
+                table.append(values)
+            yield table
         elif kind not in ("del", "moveFrom"):
             for child in node:
                 yield from visit(child)
