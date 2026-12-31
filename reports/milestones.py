@@ -1,4 +1,6 @@
 from django import forms
+from django.urls import reverse
+from django.views.decorators.cache import never_cache
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -7,10 +9,16 @@ from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-
 from .center import role
 from .assignments import affected, refresh_assignments, schedule
+from .mindmap import parse_map
 from .models import Milestone, User
+
+Category = Milestone.Category
+
+
+def management(user):
+    return role(user) in ("owner", "manager")
 
 
 class Members(forms.ModelMultipleChoiceField):
@@ -25,22 +33,32 @@ class MilestoneForm(forms.ModelForm):
         help_text="含截止日共三个工作日，自动跳过周末。任一负责人确认完成，全员停止后续安排。留空仅展示在时间线。",
     )
 
+    category = forms.ChoiceField(choices=Category.choices, label="类别", required=False, help_text="公司发展仅管理人员可见，不写入共享汇报。")
+
+    def clean_category(self):
+        return self.cleaned_data["category"] or self.instance.category or Category.SOFTWARE
+
     def clean_title(self):
         return " ".join(self.cleaned_data["title"].splitlines())
 
     def clean(self):
         data = super().clean()
         day = data.get("date")
-        if day and data.get("assignees"):
-            if day.weekday() > 4:
-                self.add_error("date", "每周计划仅包含周一至周五，请为负责人选择工作日。")
-            elif not 1901 <= day.year <= 9998:
-                self.add_error("date", "请选择有效的计划日期。")
+        if day and not 1901 <= day.year <= 9998:
+            self.add_error("date", "请选择有效的计划日期。")
+        if not day:
+            data["status"] = Milestone.Status.PLANNED
+        if data.get("category") == Category.COMPANY:
+            if any(not management(u) for u in data.get("assignees") or []):
+                self.add_error("assignees", "公司发展仅可指派给主管理员或汇报管理员。")
         return data
 
     class Meta:
         model = Milestone
-        fields = ("title", "status", "date", "assignees", "details")
+        fields = ("category", "title", "status", "date", "assignees", "details")
+        help_texts = {
+            "date": "留空存入待添加任务。周末截止时，安排在此前三个工作日。",
+        }
         widgets = {
             "title": forms.TextInput(attrs={"placeholder": "例如，首版手环样机完成测试"}),
             "date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
@@ -48,18 +66,34 @@ class MilestoneForm(forms.ModelForm):
         }
 
 
+@never_cache
 @login_required
 @require_safe
 def timeline(request):
     status = request.GET.get("status", "")
     items = Milestone.objects.select_related("creator", "completed_by").prefetch_related("assignees")
-    if status in Milestone.Status.values:
+    category = request.GET.get("category", "")
+    if category not in Category.values:
+        category = ""
+    can_view_company = management(request.user)
+    if not can_view_company:
+        if category == Category.COMPANY:
+            raise PermissionDenied
+        items = items.exclude(category=Category.COMPANY)
+    if category:
+        items = items.filter(category=category)
+    pending = request.GET.get("pending") == "1"
+    pending_count = items.filter(date__isnull=True).count()
+    items = items.filter(date__isnull=pending)
+    if pending:
+        items = items.order_by("pk")
+    if not pending and status in Milestone.Status.values:
         items = items.filter(status=status)
     else:
         status = ""
     today = timezone.localdate()
     for entry in items:
-        entry.days = schedule(entry.date, entry.completed_on) if entry.assignees.all() else []
+        entry.days = schedule(entry.date, entry.completed_on) if entry.assignees.all() and entry.category != Category.COMPANY else []
         entry.link_day = next((day for day in entry.days if day >= today), None)
         if not entry.link_day and entry.days:
             entry.link_day = entry.days[-1]
@@ -70,7 +104,9 @@ def timeline(request):
         entry.daily_id = daily_ids.get(entry.link_day)
     return render(request, "reports/milestones.html", {
         "items": items, "status": status, "choices": Milestone.Status.choices,
-        "can_manage": role(request.user) == "owner",
+        "can_manage": role(request.user) == "owner", "can_view_company": can_view_company,
+        "category": category, "pending": pending, "pending_count": pending_count,
+        "categories": [(k, v) for k, v in Category.choices if can_view_company or k != Category.COMPANY],
     })
 
 
@@ -82,7 +118,10 @@ def edit(request, pk=None):
         raise PermissionDenied
     item = get_object_or_404(Milestone.objects.select_for_update(), pk=pk) if pk is not None else None
     previous = affected(item) if request.method == "POST" else set()
-    form = MilestoneForm(request.POST if request.method == "POST" else None, instance=item)
+    initial = {}
+    if not item and request.GET.get("category") in Category.values:
+        initial["category"] = request.GET["category"]
+    form = MilestoneForm(request.POST if request.method == "POST" else None, instance=item, initial=initial)
     if form.is_valid():
         if item is None:
             form.instance.creator = request.user
@@ -91,8 +130,8 @@ def edit(request, pk=None):
             form.instance.completed_by = None
         saved = form.save()
         refresh_assignments(previous | affected(saved))
-        messages.success(request, "里程碑已更新。" if item else "里程碑已发布，团队成员可查看。")
-        return redirect("milestones")
+        messages.success(request, "里程碑已保存。" if saved.date else "已存入待添加任务，设置截止日期后进入排期。")
+        return redirect(reverse("milestones") + ("" if saved.date else "?pending=1"))
     return render(request, "reports/milestones.html", {"form": form, "item": item})
 
 
@@ -115,6 +154,8 @@ def delete(request, pk):
 @transaction.atomic
 def complete(request, pk):
     item = get_object_or_404(Milestone.objects.select_for_update(), pk=pk)
+    if not item.date or (item.category == Category.COMPANY and not management(request.user)):
+        raise PermissionDenied
     if not item.assignees.filter(pk=request.user.pk).exists():
         raise PermissionDenied
     if item.status != Milestone.Status.DONE:
@@ -125,3 +166,58 @@ def complete(request, pk):
         refresh_assignments({(uid, day) for uid, day in affected(item) if day > item.completed_on})
         messages.success(request, "已确认完成，所有负责人的后续安排已移除。")
     return redirect("milestones")
+
+
+class ImportForm(forms.Form):
+    file = forms.FileField(label="思维导图 HTML 文件", widget=forms.FileInput(attrs={"accept": ".html"}))
+    year = forms.IntegerField(label="起始年份", min_value=1901, max_value=9997, initial=2026,
+                              help_text="以 12 月开头的导图中，1 月按下一年处理。")
+    engineer = forms.ModelChoiceField(label="软件工程师账号", queryset=User.objects.filter(is_active=True))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["engineer"]
+        field.label_from_instance = lambda u: f"{u.job_title or '成员'} · {u.name}（{u.username}）"
+        engineers = field.queryset.filter(job_title="软件工程师")
+        if engineers.count() == 1:
+            field.initial = engineers.first()
+
+    def clean_file(self):
+        file = self.cleaned_data["file"]
+        if file.size > 1024 * 1024:
+            raise forms.ValidationError("文件大小不能超过 1 MB。")
+        return file
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def import_software(request):
+    if role(request.user) != "owner":
+        raise PermissionDenied
+    form = ImportForm(request.POST, request.FILES) if request.method == "POST" else ImportForm()
+    if form.is_valid():
+        try:
+            rows = parse_map(form.cleaned_data["file"].read(), form.cleaned_data["year"])
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError, OverflowError):
+            form.add_error("file", "未识别到有效的导图快照，请检查文件结构、日期和节点长度。")
+        else:
+            scheduled = pending = 0
+            pairs = set()
+            for row in rows:
+                item, created = Milestone.objects.get_or_create(
+                    source_key=row["source_key"],
+                    defaults={**row, "creator": request.user, "category": Category.SOFTWARE},
+                )
+                if not created:
+                    continue
+                item.assignees.add(form.cleaned_data["engineer"])
+                if item.date:
+                    scheduled += 1
+                    pairs.update(affected(item))
+                else:
+                    pending += 1
+            refresh_assignments(pairs)
+            messages.success(request, f"新增 {scheduled} 个软件里程碑、{pending} 组待添加任务，跳过 {len(rows)-scheduled-pending} 个已导入节点。")
+            return redirect(reverse("milestones") + "?category=software")
+    return render(request, "reports/milestones.html", {"form": form, "importing": True})

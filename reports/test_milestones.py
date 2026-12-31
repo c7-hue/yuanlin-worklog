@@ -118,11 +118,12 @@ class AssignmentTests(TestCase):
         self.assertNotIn("确认首版产品方案", daily.planned_work)
         self.assertIn("补充说明", daily.planned_work)
 
-    def test_weekend_requires_no_assignment(self):
+    def test_weekend_uses_preceding_workdays(self):
         self.client.force_login(self.owner)
         response = self.client.post(reverse("milestone_create"), dict(self.data, date="2027-01-02"))
-        self.assertContains(response, "请为负责人选择工作日")
-        self.assertFalse(Milestone.objects.exists())
+        self.assertEqual(response.status_code, 302)
+        week = self.client.get(reverse("weekly_workspace")).json()["records"][str(self.week)]
+        self.assertTrue(all("确认首版产品方案" in week[f"plan{i}"] for i in (2, 3, 4)))
 
     def test_three_workdays_and_team_completion(self):
         from datetime import date

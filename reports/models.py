@@ -292,6 +292,14 @@ class EmployeeInvitation(models.Model):
 
 
 class Milestone(models.Model):
+    class Category(models.TextChoices):
+        SOFTWARE = "software", "软件"
+        HARDWARE = "hardware", "硬件"
+        COMPANY = "company", "公司发展"
+
+    category = models.CharField("类别", max_length=12, choices=Category.choices, default=Category.SOFTWARE)
+    source_key = models.CharField(max_length=64, unique=True, null=True, editable=False)
+
     assignees = models.ManyToManyField(User, blank=True, related_name="assigned_milestones", verbose_name="负责人")
 
     class Status(models.TextChoices):
@@ -303,7 +311,7 @@ class Milestone(models.Model):
     completed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
                                      related_name="confirmed_milestones")
     title = models.CharField("里程碑名称", max_length=100)
-    date = models.DateField("截止日期", default=timezone.localdate)
+    date = models.DateField("截止日期", null=True, blank=True)
     status = models.CharField("进度", max_length=10, choices=Status.choices, default=Status.PLANNED)
     details = models.TextField("目标与成果", max_length=3000, blank=True)
     creator = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="milestones")

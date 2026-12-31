@@ -5,6 +5,7 @@ from . import milestones, shopping
 
 urlpatterns = [
     path("milestones/", milestones.timeline, name="milestones"),
+    path("milestones/import/", milestones.import_software, name="milestone_import"),
     path("milestones/new/", milestones.edit, name="milestone_create"),
     path("milestones/<int:pk>/edit/", milestones.edit, name="milestone_edit"),
     path("milestones/<int:pk>/complete/", milestones.complete, name="milestone_complete"),

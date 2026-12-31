@@ -12,6 +12,8 @@ TAG = re.compile(r"【里程碑 #\d+ · [^】\r\n]*】")
 
 def schedule(deadline, completed_on=None):
     """Three weekdays ending on the deadline, retaining the day of confirmation."""
+    if not deadline:
+        return []
     days = []
     day = deadline
     while len(days) < 3:
@@ -22,7 +24,7 @@ def schedule(deadline, completed_on=None):
 
 
 def affected(item):
-    if not item:
+    if not item or not item.date or item.category == Milestone.Category.COMPANY:
         return set()
     return {(uid, day) for uid in item.assignees.values_list("pk", flat=True)
             for day in schedule(item.date)}
@@ -32,7 +34,9 @@ def task_lines(user_id, start, end):
     lines = {}
     # A Monday or Tuesday deadline reaches back across a weekend.
     latest = min(end, date.max - timedelta(days=4)) + timedelta(days=4)
-    tasks = Milestone.objects.filter(assignees=user_id, date__range=(start, latest)).order_by("pk")
+    tasks = Milestone.objects.filter(
+        assignees=user_id, date__range=(start, latest)
+    ).exclude(category=Milestone.Category.COMPANY).order_by("pk")
     for task in tasks:
         title = task.title.replace("】", "］")
         for day in schedule(task.date, task.completed_on):
