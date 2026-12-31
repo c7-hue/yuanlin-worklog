@@ -27,7 +27,11 @@ def send_verification_code(email, purpose):
         expires_at=timezone.now() + timedelta(minutes=10),
     )
     subject = "远聆创新科技 · 邮箱验证码"
-    action = "注册账号" if purpose == EmailVerification.Purpose.REGISTER else "找回密码"
+    action = {
+        EmailVerification.Purpose.REGISTER: "注册账号",
+        EmailVerification.Purpose.RESET: "找回密码",
+        EmailVerification.Purpose.BIND: "绑定邮箱",
+    }[purpose]
     message = (
         f"你正在{action}。\n\n"
         f"验证码：{code}\n\n"

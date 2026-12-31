@@ -2,49 +2,95 @@
 {% load static %}
 {% block title %}个人中心{% endblock %}
 {% block page_name %}个人中心{% endblock %}
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'reports/account.css' %}">
+    <script defer src="{% static 'reports/email-auth.js' %}"></script>
+    <script defer src="{% static 'reports/account.js' %}"></script>
+{% endblock %}
+{% block scenery %}{% endblock %}
 {% block content %}
-<div class="page-heading">
-    <div><p class="eyebrow">MY ACCOUNT</p><h1>个人中心</h1><p class="muted">查看账号信息，并定期更新登录密码。</p></div>
+<div class="personal">
+    <h1>个人中心</h1>
+    <section class="personal-cover" aria-label="账号概览">
+        <div class="personal-avatar" aria-hidden="true">{{ user.name|slice:":1" }}</div>
+        <div class="personal-identity">
+            <div class="personal-name">
+                <h2>{{ user.name }}</h2>
+                <span class="personal-role">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.7 4 7.5 8 9 4-1.5 8-4.3 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+                    {% if user.is_superuser %}主管理员{% else %}团队成员{% endif %}
+                </span>
+            </div>
+            <div class="personal-meta">
+                <span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-2a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v2"/></svg>
+                    <span><span class="sr-only">登录账号</span>{{ user.username }}</span>
+                </span>
+                <span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/></svg>
+                    {{ user.date_joined|date:"Y年n月j日" }}加入
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <div class="personal-grid">
+        <section class="panel personal-section" aria-labelledby="profile-heading">
+            <header>
+                <h2 id="profile-heading">个人资料</h2>
+                <button class="button button-primary personal-edit" type="button" aria-haspopup="dialog" aria-controls="profile-editor">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4 4M4 20l4.5-1.1L20 7.3a2 2 0 0 0 0-2.8L19.5 4a2 2 0 0 0-2.8 0L5.1 15.5z"/></svg>
+                    编辑资料
+                </button>
+            </header>
+            <dl class="personal-facts">
+                <div>
+                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><circle cx="8" cy="10.5" r="2"/><path d="M5 16c0-3.5 6-3.5 6 0m3-6h5m-5 4h3"/></svg>姓名</dt>
+                    <dd>{{ profile_form.initial.display_name|default:user.first_name|default:user.username }}</dd>
+                </div>
+                <div>
+                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16m0-12h3v12M9 7h.5m3 0h.5M9 11h.5m3 0h.5M10 21v-5h2v5"/></svg>部门</dt>
+                    <dd>{{ profile_form.initial.department|default:"未填写" }}</dd>
+                </div>
+                <div>
+                    <dt><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12a28 28 0 0 0 20 0m-10 0v3"/></svg>职务</dt>
+                    <dd>{{ profile_form.initial.job_title|default:"未填写" }}</dd>
+                </div>
+            </dl>
+        </section>
+        <section class="panel personal-section" aria-labelledby="security-heading">
+            <header><h2 id="security-heading">账号安全</h2></header>
+            <div class="personal-security">
+                <div class="security-row">
+                    <span class="security-icon">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg>
+                    </span>
+                    <div>
+                        <h3>登录邮箱{% if user.email %}<span class="email-state"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>已绑定</span>{% endif %}</h3>
+                        <p>{{ user.email|default:"尚未绑定，可用于登录和找回密码" }}</p>
+                    </div>
+                    <button type="button" class="button button-secondary" aria-haspopup="dialog" aria-controls="email-editor">{% if user.email %}更换{% else %}绑定{% endif %}邮箱</button>
+                </div>
+                <div class="security-row">
+                    <span class="security-icon security-lock">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/></svg>
+                    </span>
+                    <div>
+                        <h3>登录密码</h3>
+                        <p>修改后，当前设备会保持登录</p>
+                    </div>
+                    <button type="button" class="button button-secondary" aria-haspopup="dialog" aria-controls="password-editor">修改密码</button>
+                </div>
+            </div>
+        </section>
+    </div>
+    {% include 'reports/_account_editor.html' with kind='profile' editor=profile_form title='编辑个人资料' submit='保存修改' %}
+    {% if user.email %}
+        {% include 'reports/_account_editor.html' with kind='email' editor=email_form title='更换邮箱' submit='验证并更换' %}
+    {% else %}
+        {% include 'reports/_account_editor.html' with kind='email' editor=email_form title='绑定邮箱' submit='验证并绑定' %}
+    {% endif %}
+    {% include 'reports/_account_editor.html' with kind='password' editor=form title='修改登录密码' submit='确认修改' %}
 </div>
-<div class="account-layout">
-    <section class="panel profile-card">
-        <div class="profile-avatar">{{ user.name|slice:":1" }}</div>
-        <h2>{{ user.name }}</h2>
-        <p class="muted">{% if user.is_superuser %}主管理员{% else %}团队成员{% endif %}</p>
-        <form method="post" action="{% url 'account' %}" class="profile-form">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="profile">
-            {% for field in profile_form %}
-                <div class="form-group {% if field.errors %}has-error{% endif %}">{{ field.label_tag }}{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
-            {% endfor %}
-            <button class="button button-secondary button-block" type="submit">保存个人资料</button>
-        </form>
-        <dl class="profile-list">
-            <div><dt>登录账号</dt><dd>{{ user.username }}</dd></div>
-            <div><dt>邮箱</dt><dd>{{ user.email|default:"未设置" }}</dd></div>
-            <div><dt>加入时间</dt><dd>{{ user.date_joined|date:"Y年m月d日" }}</dd></div>
-        </dl>
-    </section>
-    <section class="panel password-card">
-        <div class="panel-heading"><div><p class="eyebrow">SECURITY</p><h2>修改登录密码</h2></div></div>
-        <p class="muted password-tip">新密码不能与当前密码相同，也不能是常见密码或纯数字。修改后当前登录不会退出。</p>
-        <form method="post">
-            {% csrf_token %}
-            <input type="text" name="username" autocomplete="username" value="{{ user.username }}" hidden>
-            {% include 'reports/_form_fields.html' %}
-            <div class="form-actions"><button class="button button-primary" type="submit">确认修改密码</button></div>
-        </form>
-    </section>
-    <section class="panel bind-card">
-        <div class="panel-heading"><div><p class="eyebrow">EMAIL</p><h2>绑定或更换邮箱</h2></div></div>
-        <p class="muted password-tip">当前邮箱：{{ user.email|default:"尚未绑定" }}。验证后可用邮箱登录和找回密码，原登录账号不变。</p>
-        <form method="post" action="{% url 'bind_email' %}" id="email-auth-form" data-purpose="bind" data-code-url="{% url 'email_code' %}">
-            {% csrf_token %}
-            {% include 'registration/auth_fields.html' with form=email_form %}
-            <button class="button button-primary" type="submit">验证并绑定邮箱</button>
-        </form>
-    </section>
-</div>
-<script defer src="{% static 'reports/email-auth.js' %}"></script>
 {% endblock %}
 

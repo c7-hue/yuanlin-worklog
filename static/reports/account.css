@@ -1,0 +1,251 @@
+/* Keep the default launcher in the footer space. A manually dragged one stays fixed. */
+body { position: relative; }
+#ai-assistant:not([style]) { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); }
+.personal + .site-footer { padding-block: 24px 16px; }
+
+/* Account overview */
+.personal {
+    --secondary: #536d7b;
+    --rule: #e6edef;
+    --accent: #066f6a;
+    --inset: clamp(22px, 2.4vw, 34px);
+    padding-top: clamp(24px, 3vw, 44px);
+    padding-bottom: 10px;
+}
+.personal h1 { margin-bottom: 24px; font-size: 1.75rem; }
+.personal svg {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+}
+.personal button:active { opacity: .8; }
+.personal button { scroll-margin-block: 130px 96px; }
+.personal-cover {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    min-height: 196px;
+    padding: 32px clamp(28px, 3.6vw, 52px);
+    background:
+        linear-gradient(100deg, #e4f3f1 5%, rgba(231, 245, 244, .97) 24%, rgba(232, 246, 245, .64) 43%, transparent 66%),
+        url("../weekly/hills.svg") right -90px top / 1450px 284px no-repeat,
+        linear-gradient(125deg, #e0f2f0, #eff8f9 68%, #dbefef);
+    border-radius: 20px;
+    box-shadow: inset 0 0 0 1px rgba(41, 102, 110, .08);
+}
+.personal-avatar {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 100px;
+    height: 100px;
+    font-size: 2.25rem;
+    line-height: 1;
+    font-weight: 600;
+    color: white;
+    background: linear-gradient(140deg, #199b92, #075253);
+    border-radius: 50%;
+    border: 4px solid white;
+    box-shadow: 0 6px 14px #15596020;
+}
+.personal-identity { min-width: 0; max-width: 60%; overflow-wrap: anywhere; }
+.personal-name, .personal-role, .personal-meta, .personal-meta > span { display: flex; align-items: center; }
+.personal-name { gap: 12px; flex-wrap: wrap; }
+.personal-name h2 { font-size: 1.85rem; letter-spacing: .035em; }
+.personal-role {
+    flex: none;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: #cfebe6;
+    color: #066760;
+    font-size: .78rem;
+    font-weight: 600;
+}
+.personal .personal-role svg, .personal .email-state svg { width: 15px; height: 15px; stroke-width: 2; }
+.personal-meta { gap: 8px 18px; flex-wrap: wrap; margin-top: 12px; color: #425f6e; font-size: .92rem; }
+.personal-meta > span { min-width: 0; gap: 8px; }
+.personal-meta > span + span::before {
+    display: block;
+    margin-right: 10px;
+    width: 1px;
+    height: 14px;
+    background: #b3cfce;
+    content: "";
+}
+.personal .personal-meta svg { width: 17px; height: 17px; }
+
+.personal-grid {
+    display: grid;
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+    gap: 24px;
+    margin-top: 24px;
+}
+.personal-section {
+    display: flex;
+    flex-direction: column;
+    padding: 0 var(--inset);
+    box-shadow: 0 6px 22px rgba(23, 59, 82, .035);
+}
+.personal-section header, .personal-dialog header, .personal-dialog footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.personal-section header { min-height: 86px; border-bottom: 1px solid var(--rule); }
+.personal-section h2 { font-size: 1.2rem; }
+.personal-section .button { min-height: 40px; font-size: .875rem; border-radius: 9px; }
+.personal .personal-edit svg { width: 16px; height: 16px; stroke-width: 2; }
+.personal-facts, .personal-security {
+    display: grid;
+    flex: 1;
+    grid-auto-rows: 1fr;
+    padding: 12px 0 18px;
+    margin: 0;
+}
+.personal-facts > div, .security-row {
+    display: grid;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    padding: 12px 0;
+}
+.personal-facts > div { grid-template-columns: 30% 1fr; min-height: 65px; }
+.personal-facts dt { display: flex; align-items: center; gap: 12px; color: var(--secondary); font-size: .93rem; }
+.personal-facts dt svg { color: #6a8592; }
+.personal-facts dd { margin: 0; font-size: .975rem; font-weight: 550; overflow-wrap: anywhere; }
+.security-row { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 96px; }
+.security-row + .security-row { border-top: 1px solid var(--rule); }
+.security-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    color: var(--accent);
+    background: #e6f6f1;
+}
+.personal .security-icon svg { width: 23px; height: 23px; }
+.security-lock { color: #3c6d99; background: #ebf3fb; }
+.security-row h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 1rem; font-weight: 600; }
+.security-row p { margin-top: 5px; color: var(--secondary); font-size: .875rem; overflow-wrap: anywhere; }
+.email-state { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: .76rem; font-weight: 500; }
+.security-row .button { color: var(--accent); border-color: #c0dad9; }
+.security-row .button:hover { background: #edf8f6; border-color: #88bdb8; }
+
+/* Native dialogs keep the editor above the assistant and the sticky navigation. */
+html:has(.personal-dialog[open]) { overflow: hidden; }
+.personal-dialog {
+    width: min(460px, 92vw);
+    max-width: none;
+    max-height: 90vh;
+    max-height: 90dvh;
+    padding: 0;
+    border: 0;
+    color: var(--text);
+    border-radius: 18px;
+    box-shadow: 0 24px 80px #0a304a38;
+    overscroll-behavior: contain;
+}
+.personal-dialog::backdrop { background: rgba(15, 40, 51, .39); }
+.personal-dialog form { padding: 22px 30px 28px; }
+.personal-dialog header { margin-bottom: 18px; }
+.personal-dialog h2 { font-size: 1.25rem; }
+.personal-dialog .dialog-close {
+    display: grid;
+    place-items: center;
+    height: 44px;
+    width: 44px;
+    margin-right: -10px;
+    border: 0;
+    background: transparent;
+    color: var(--secondary);
+    border-radius: 10px;
+}
+.personal-dialog .dialog-close:hover { color: var(--accent); background: #eff7f7; }
+.dialog-note { margin: -8px 0 18px; color: var(--secondary); font-size: .875rem; overflow-wrap: anywhere; }
+.personal-dialog .form-group label { font-size: .9rem; color: var(--text); }
+.personal-dialog .form-control { font-size: 1rem; }
+.personal-dialog .form-control:focus-visible { outline-offset: 0; outline-width: 1px; }
+.personal-dialog .form-control::placeholder { color: #687f8d; font-size: .875rem; }
+.personal-dialog .field-help { color: var(--secondary); font-size: .8rem; }
+.personal-dialog .errorlist { padding: 0; margin: 5px 0; color: var(--danger); list-style: none; font-size: .84rem; }
+.personal-dialog .password-toggle { right: 2px; width: 44px; height: 44px; }
+.personal-dialog footer { justify-content: end; padding-top: 6px; }
+.personal-dialog .button { min-height: 44px; min-width: 86px; }
+.personal-dialog .auth-code-input { flex-direction: row; align-items: stretch; }
+.personal-dialog #send-code { color: var(--accent); }
+
+@media (max-width: 1100px) {
+    .personal-grid { gap: 18px; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); }
+    .personal-cover { background-position: center, right -200px top, center; }
+    .personal-facts > div { grid-template-columns: 36% 1fr; }
+    .personal .button { padding-inline: 14px; }
+    .security-row { gap: 12px; }
+}
+@media (max-width: 880px) {
+    .personal-grid { grid-template-columns: 1fr; }
+    .personal-section header { min-height: 74px; }
+    .personal-facts > div { min-height: 54px; grid-template-columns: 30% 1fr; }
+    .personal-facts, .personal-security { padding-block: 6px 10px; }
+    .personal-section .button { min-height: 44px; }
+    .security-row { min-height: 86px; }
+    .personal-cover {
+        min-height: 174px;
+        background-size: 100% 100%, 1130px 221px, 100% 100%;
+        background-position: center, right -255px top, center;
+    }
+    .personal-identity { max-width: 75%; }
+    .personal-meta { flex-direction: column; align-items: flex-start; gap: 3px; margin-top: 7px; }
+    .personal-meta > span + span::before { display: none; }
+}
+@media (max-width: 600px) {
+    .personal { --inset: 18px; padding-top: 20px; }
+    .personal h1 { font-size: 1.4rem; margin-bottom: 16px; }
+    .personal-cover {
+        gap: 14px;
+        min-height: 182px;
+        padding: 22px 18px 58px;
+        border-radius: 16px;
+        background-size: 100% 100%, 650px 127px, 100% 100%;
+        background-position: center, right -164px bottom -43px, center;
+    }
+    .personal-avatar { width: 64px; height: 64px; font-size: 1.55rem; border-width: 3px; }
+    .personal-name { gap: 6px; }
+    .personal-name h2 { font-size: 1.3rem; }
+    .personal-role { padding: 2px 7px; font-size: .74rem; }
+    .personal-meta { font-size: .8rem; }
+    .personal-meta > span { gap: 6px; }
+    .personal .personal-meta svg { width: 15px; height: 15px; }
+    .personal-grid { gap: 14px; margin-top: 14px; }
+    .personal-section header { min-height: 66px; }
+    .personal-section h2 { font-size: 1.08rem; }
+    .personal .button { padding-inline: 12px; font-size: .84rem; }
+    .personal-facts > div { grid-template-columns: 32% 1fr; min-height: 48px; }
+    .personal-facts dt { gap: 8px; font-size: .875rem; }
+    .personal-facts dd { font-size: .92rem; }
+    .security-icon { width: 36px; height: 36px; border-radius: 10px; }
+    .personal .security-icon svg { width: 19px; height: 19px; }
+    .security-row { gap: 10px; }
+    .security-row .button { padding-inline: 8px; }
+    .security-row h3 { font-size: .94rem; gap: 4px 6px; }
+    .security-row p { font-size: .8rem; }
+    .personal-dialog form { padding: 16px 20px 22px; }
+    .personal + .site-footer { padding: 24px 0; }
+}
+@media (max-width: 435px) {
+    .personal + .site-footer { padding: 16px 0 50px; }
+}
+@media (max-width: 370px) {
+    .security-icon { display: none; }
+    .security-row { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .personal * { transition: none; }
+}

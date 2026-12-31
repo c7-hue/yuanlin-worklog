@@ -9,6 +9,7 @@
     <link rel="icon" href="{% static 'reports/company-logo.png' %}">
     <link rel="stylesheet" href="{% static 'reports/app.css' %}?v=20261230-3">
     <link rel="stylesheet" href="{% static 'reports/assistant.css' %}">
+    {% block extra_head %}{% endblock %}
     <script defer src="{% static 'reports/app.js' %}"></script>
     <script defer src="{% static 'reports/password-toggle.js' %}"></script>
     <script defer src="{% static 'reports/assistant.js' %}?v=20261229-2"></script>
@@ -42,7 +43,7 @@
         </div>
     </div>
 </header>
-<div class="scenery" aria-hidden="true"></div>
+{% block scenery %}<div class="scenery" aria-hidden="true"></div>{% endblock %}
 <main class="wrap content">
     {% if messages %}
         <div class="messages" aria-live="polite">

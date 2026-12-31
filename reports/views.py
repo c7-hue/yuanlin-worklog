@@ -99,21 +99,20 @@ def history(request):
 @never_cache
 @require_http_methods(["GET", "POST"])
 def account(request):
-    if request.method == "POST" and request.POST.get("action") == "profile":
-        profile_form = ProfileForm(request.POST, instance=request.user)
-        if profile_form.is_valid():
-            profile_form.save()
-            messages.success(request, "个人资料已更新。")
-            return redirect("account")
-    else:
-        profile_form = ProfileForm(instance=request.user)
-    form = AccountPasswordChangeForm(request.user, request.POST or None)
-    email_form = EmailBindForm(request.user, initial={"email": request.user.email})
-    if request.method == "POST" and form.is_valid():
+    data = request.POST if request.method == "POST" else None
+    editing_profile = request.POST.get("action") == "profile"
+    profile_form = ProfileForm(data if editing_profile else None, instance=request.user)
+    form = AccountPasswordChangeForm(request.user, None if editing_profile else data)
+    if profile_form.is_valid():
+        profile_form.save()
+        messages.success(request, "个人资料已更新。")
+        return redirect("account")
+    if form.is_valid():
         user = form.save()
         update_session_auth_hash(request, user)
         messages.success(request, "密码已更新，当前登录状态已保留。")
         return redirect("account")
+    email_form = EmailBindForm(request.user)
     return render(
         request,
         "reports/account.html",

@@ -141,6 +141,7 @@ class EmailAuthTests(TestCase):
         self.client.force_login(user)
         email = "bind-user@qq.com"
         code = self.request_code(email, "bind")
+        self.assertIn("绑定邮箱", mail.outbox[-1].body)
         response = self.client.post(
             reverse("bind_email"), {"email": email, "code": code}
         )
